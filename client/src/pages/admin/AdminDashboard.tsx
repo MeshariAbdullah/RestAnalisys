@@ -10,14 +10,34 @@ import {
   AlertOctagon,
   TrendingUp,
 } from "lucide-react";
+import {
+  AreaChart,
+  Area,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+} from "recharts";
 import { Card, CardContent } from "@/components/ui/card";
-import { adminApi, formatSar } from "@/lib/api";
+import { adminApi, formatSar, halalasToSar } from "@/lib/api";
 
 export default function AdminDashboard() {
   const { data, isLoading } = useQuery({
     queryKey: ["admin-kpis"],
     queryFn: () => adminApi.kpis(),
   });
+
+  const trendQuery = useQuery({
+    queryKey: ["revenue-trend"],
+    queryFn: () => adminApi.revenueTrend(),
+  });
+
+  const trendData = (trendQuery.data ?? []).map((t) => ({
+    date: new Date(t.day).toLocaleDateString("en-SA", {
+      month: "short",
+      day: "numeric",
+    }),
+    revenue: halalasToSar(Number(t.total_halalas)),
+  }));
 
   return (
     <div className="p-8 max-w-6xl mx-auto">
@@ -79,6 +99,51 @@ export default function AdminDashboard() {
           </CardContent>
         </Card>
       </div>
+
+      {trendData.length > 0 && (
+        <Card className="mb-8">
+          <CardContent className="p-6">
+            <p className="text-sm font-semibold text-neutral-700 mb-4">
+              Revenue trend (30 days)
+            </p>
+            <ResponsiveContainer width="100%" height={160}>
+              <AreaChart data={trendData}>
+                <defs>
+                  <linearGradient id="sparkGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#f59e0b" stopOpacity={0.3} />
+                    <stop offset="95%" stopColor="#f59e0b" stopOpacity={0} />
+                  </linearGradient>
+                </defs>
+                <XAxis
+                  dataKey="date"
+                  tick={{ fontSize: 11, fill: "#a3a3a3" }}
+                  tickLine={false}
+                  axisLine={false}
+                  interval="preserveStartEnd"
+                />
+                <Tooltip
+                  contentStyle={{
+                    borderRadius: 8,
+                    border: "1px solid #e5e5e5",
+                    fontSize: 13,
+                  }}
+                  formatter={(value: number) => [
+                    `${value.toLocaleString("en-SA", { minimumFractionDigits: 0, maximumFractionDigits: 2 })} SAR`,
+                    "Revenue",
+                  ]}
+                />
+                <Area
+                  type="monotone"
+                  dataKey="revenue"
+                  stroke="#f59e0b"
+                  strokeWidth={2}
+                  fill="url(#sparkGrad)"
+                />
+              </AreaChart>
+            </ResponsiveContainer>
+          </CardContent>
+        </Card>
+      )}
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <Link href="/admin/disputes">

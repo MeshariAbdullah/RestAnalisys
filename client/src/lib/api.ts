@@ -567,9 +567,18 @@ export const adminApi = {
       "/admin/revenue-trend"
     ),
   lowTrustUsers: () => request<User[]>("/admin/risk/low-trust"),
-  users: (role?: string) => {
-    const qs = role ? `?role=${role}` : "";
-    return request<User[]>(`/admin/users${qs}`);
+  users: (role?: string, page = 1, limit = 50) => {
+    const qs = new URLSearchParams();
+    if (role) qs.set("role", role);
+    qs.set("page", String(page));
+    qs.set("limit", String(limit));
+    return request<{
+      items: User[];
+      total: number;
+      page: number;
+      limit: number;
+      totalPages: number;
+    }>(`/admin/users?${qs}`);
   },
   blockUser: (id: number, block: boolean, reason?: string) =>
     request<User>(`/admin/users/${id}/block`, {
