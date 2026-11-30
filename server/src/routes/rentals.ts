@@ -84,10 +84,11 @@ async function buildRiskFeatures(userId: number, assetValueHalalas: number): Pro
       completed: sql<number>`count(*) filter (where status in ('closed','closed_with_penalty'))`,
       disputed: sql<number>`count(*) filter (where status in ('in_dispute','enforcement'))`,
       cancelled: sql<number>`count(*) filter (where status = 'cancelled')`,
+      lateReturns: sql<number>`count(*) filter (where status in ('closed','closed_with_penalty') and returned_at > (end_date::timestamp + interval '1 day'))`,
     })
     .from(rentals)
     .where(eq(rentals.renterId, userId));
-  const row = stats[0] ?? { completed: 0, disputed: 0, cancelled: 0 };
+  const row = stats[0] ?? { completed: 0, disputed: 0, cancelled: 0, lateReturns: 0 };
 
   const accountAgeDays = Math.max(
     0,
@@ -99,7 +100,7 @@ async function buildRiskFeatures(userId: number, assetValueHalalas: number): Pro
     completedRentals: Number(row.completed ?? 0),
     disputedRentals: Number(row.disputed ?? 0),
     cancelledRentals: Number(row.cancelled ?? 0),
-    lateReturns: 0, // TODO: derive from return inspections vs end_date
+    lateReturns: Number(row.lateReturns ?? 0),
     nafathVerified: user.nafathVerified,
     kycVerified: user.kycStatus === "verified",
     phoneVerified: user.phoneVerified,
@@ -192,6 +193,10 @@ router.post(
       durationDays,
     });
 
+    const initialStatus = decision.requiresReview
+      ? "pending_risk_review"
+      : "pending_legal_signing";
+
     // Rental row -----------------------------------------------------------
     const reference = generateRentalReference();
     const [rental] = await db
@@ -201,7 +206,7 @@ router.post(
         assetId: asset.id,
         renterId,
         ownerId: asset.ownerId,
-        status: "pending_legal_signing",
+        status: initialStatus,
         startDate: input.startDate,
         endDate: input.endDate,
         durationDays,
@@ -242,6 +247,35 @@ router.post(
       legalCommitmentPct: decision.legalCommitmentPct!,
       legalCommitmentHalalas: decision.legalCommitmentHalalas,
     });
+
+    // If manual review is required, hold at pending_risk_review — no legal
+    // commitment is generated until an admin approves.
+    if (decision.requiresReview) {
+      await db.insert(operationalAlerts).values({
+        type: "high_risk_user",
+        severity: "high",
+        subjectType: "rental",
+        subjectId: rental.id,
+        message: `Rental ${reference} requires manual risk review (score=${decision.finalScore}).`,
+        payloadJson: { rentalId: rental.id, decision } as unknown as object,
+      });
+
+      await recordAudit({
+        req,
+        action: "rental.create_pending_review",
+        entityType: "rental",
+        entityId: rental.id,
+        after: { rental, decision },
+      });
+
+      return res.status(201).json({
+        rental,
+        risk: decision,
+        legal: null,
+        quote,
+        message: "Rental created but requires manual risk review before proceeding.",
+      });
+    }
 
     // Generate legal commitment draft --------------------------------------
     const [renter] = await db.select().from(users).where(eq(users.id, renterId)).limit(1);

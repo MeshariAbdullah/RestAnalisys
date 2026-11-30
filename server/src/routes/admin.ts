@@ -3,6 +3,7 @@
  */
 
 import { Router } from "express";
+import bcrypt from "bcryptjs";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "../db/index.js";
 import {
@@ -13,12 +14,14 @@ import {
   disputes,
   sanadRecords,
   riskScores,
+  legalCommitments,
 } from "../db/schema.js";
 import { authenticate, AuthedRequest } from "../middleware/auth.js";
 import { requirePermission } from "../middleware/rbac.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
-import { NotFoundError } from "../utils/errors.js";
+import { NotFoundError, LegalStateError } from "../utils/errors.js";
 import { recordAudit } from "../services/auditService.js";
+import { generateLegalCommitment } from "../services/legalService.js";
 
 const router = Router();
 
@@ -178,12 +181,13 @@ router.post(
   authenticate,
   requirePermission("user.create_staff"),
   asyncHandler(async (req: AuthedRequest, res) => {
-    const { email, fullName, role, passwordHash } = req.body as {
+    const { email, fullName, role, password } = req.body as {
       email: string;
       fullName: string;
       role: "admin" | "operations" | "inspector";
-      passwordHash: string;
+      password: string;
     };
+    const passwordHash = await bcrypt.hash(password, 10);
     const [user] = await db
       .insert(users)
       .values({
@@ -203,6 +207,69 @@ router.post(
       after: { email, role },
     });
     res.status(201).json(user);
+  })
+);
+
+// ── Approve a rental held at pending_risk_review ──────────────────────────
+router.post(
+  "/rentals/:id/approve-risk",
+  authenticate,
+  requirePermission("system.audit"),
+  asyncHandler(async (req: AuthedRequest, res) => {
+    const id = Number(req.params.id);
+    const [rental] = await db.select().from(rentals).where(eq(rentals.id, id)).limit(1);
+    if (!rental) throw new NotFoundError("Rental");
+    if (rental.status !== "pending_risk_review") {
+      throw new LegalStateError(`Expected pending_risk_review, got ${rental.status}`);
+    }
+
+    const [renter] = await db.select().from(users).where(eq(users.id, rental.renterId)).limit(1);
+    const [asset] = await db.select().from(assets).where(eq(assets.id, rental.assetId)).limit(1);
+    if (!renter || !asset) throw new NotFoundError("Renter or asset");
+
+    const legal = generateLegalCommitment({
+      rentalReference: rental.reference,
+      renterFullName: renter.fullName,
+      renterNationalId: renter.nationalId ?? "UNKNOWN",
+      assetTitle: asset.title,
+      assetEvaluatedValueHalalas: asset.evaluatedValueHalalas ?? 0,
+      commitmentPct: rental.legalCommitmentPct as 100 | 150,
+      commitmentHalalas: rental.legalCommitmentHalalas,
+      rentalStartDate: rental.startDate,
+      rentalEndDate: rental.endDate,
+      rentalTotalHalalas: rental.totalPayableHalalas,
+    });
+
+    const [legalCommitment] = await db
+      .insert(legalCommitments)
+      .values({
+        rentalId: rental.id,
+        renterId: rental.renterId,
+        status: "pending_signature",
+        contractVersion: legal.version,
+        contractTextHash: legal.textHash,
+        clausesJson: legal.clauses as unknown as object,
+        commitmentHalalas: rental.legalCommitmentHalalas,
+        commitmentPct: rental.legalCommitmentPct,
+      })
+      .returning();
+
+    const [updated] = await db
+      .update(rentals)
+      .set({ status: "pending_legal_signing", updatedAt: new Date() })
+      .where(eq(rentals.id, id))
+      .returning();
+
+    await recordAudit({
+      req,
+      action: "rental.approve_risk_review",
+      entityType: "rental",
+      entityId: id,
+      before: { status: "pending_risk_review" },
+      after: { status: "pending_legal_signing" },
+    });
+
+    res.json({ rental: updated, legal: legalCommitment });
   })
 );
 

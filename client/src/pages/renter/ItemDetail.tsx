@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { assetsApi, rentalsApi, formatSar } from "@/lib/api";
+import { useToast } from "@/components/ui/toast";
 
 function toISODate(d: Date): string {
   return d.toISOString().slice(0, 10);
@@ -15,6 +16,7 @@ function toISODate(d: Date): string {
 
 export default function ItemDetail({ id }: { id: number }) {
   const [, navigate] = useLocation();
+  const { toast } = useToast();
   const today = useMemo(() => toISODate(new Date()), []);
   const threeDaysOut = useMemo(
     () => toISODate(new Date(Date.now() + 3 * 86400000)),
@@ -50,9 +52,12 @@ export default function ItemDetail({ id }: { id: number }) {
         startDate,
         endDate,
       });
+      toast({ type: "success", title: "Reservation created", description: "Please sign the legal commitment." });
       navigate(`/legal/${res.legal.commitmentId}`);
     } catch (err) {
-      setError((err as Error).message ?? "Unable to book");
+      const msg = (err as Error).message ?? "Unable to book";
+      setError(msg);
+      toast({ type: "error", title: "Booking failed", description: msg });
     } finally {
       setCreating(false);
     }
