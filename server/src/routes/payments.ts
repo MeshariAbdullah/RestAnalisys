@@ -4,7 +4,7 @@
  */
 
 import { Router } from "express";
-import { desc, eq } from "drizzle-orm";
+import { desc, eq, sql } from "drizzle-orm";
 import { db } from "../db/index.js";
 import { payments, rentals, users, assets, payouts } from "../db/schema.js";
 import { authenticate, AuthedRequest } from "../middleware/auth.js";
@@ -236,6 +236,75 @@ router.get(
       .where(eq(payouts.ownerId, req.user!.userId))
       .orderBy(desc(payouts.createdAt));
     res.json(rows);
+  })
+);
+
+// ── Owner: earnings summary ───────────────────────────────────────────────
+router.get(
+  "/earnings/summary",
+  authenticate,
+  asyncHandler(async (req: AuthedRequest, res) => {
+    if (!["owner", "admin", "super_admin"].includes(req.user!.role)) {
+      throw new ForbiddenError();
+    }
+    const ownerId = req.user!.role === "owner"
+      ? req.user!.userId
+      : req.query.ownerId
+        ? Number(req.query.ownerId)
+        : null;
+
+    if (!ownerId) throw new NotFoundError("Owner ID required");
+
+    const [totals] = await db
+      .select({
+        totalGross: sql<string>`coalesce(sum(gross_halalas), 0)`,
+        totalCommission: sql<string>`coalesce(sum(commission_halalas), 0)`,
+        totalNet: sql<string>`coalesce(sum(net_halalas), 0)`,
+        paidOut: sql<string>`coalesce(sum(case when status = 'paid' then net_halalas else 0 end), 0)`,
+        pending: sql<string>`coalesce(sum(case when status in ('pending','processing') then net_halalas else 0 end), 0)`,
+        payoutCount: sql<number>`count(*)`,
+      })
+      .from(payouts)
+      .where(eq(payouts.ownerId, ownerId));
+
+    const [rentalStats] = await db
+      .select({
+        totalRentals: sql<number>`count(*)`,
+        activeRentals: sql<number>`count(*) filter (where status = 'active')`,
+        completedRentals: sql<number>`count(*) filter (where status in ('closed','closed_with_penalty'))`,
+      })
+      .from(rentals)
+      .where(eq(rentals.ownerId, ownerId));
+
+    const [assetStats] = await db
+      .select({
+        totalAssets: sql<number>`count(*)`,
+        listedAssets: sql<number>`count(*) filter (where status = 'listed')`,
+        rentedAssets: sql<number>`count(*) filter (where status = 'rented_out')`,
+      })
+      .from(assets)
+      .where(eq(assets.ownerId, ownerId));
+
+    res.json({
+      earnings: {
+        totalGrossHalalas: Number(totals?.totalGross ?? 0),
+        totalCommissionHalalas: Number(totals?.totalCommission ?? 0),
+        totalNetHalalas: Number(totals?.totalNet ?? 0),
+        paidOutHalalas: Number(totals?.paidOut ?? 0),
+        pendingHalalas: Number(totals?.pending ?? 0),
+        payoutCount: Number(totals?.payoutCount ?? 0),
+      },
+      rentals: {
+        total: Number(rentalStats?.totalRentals ?? 0),
+        active: Number(rentalStats?.activeRentals ?? 0),
+        completed: Number(rentalStats?.completedRentals ?? 0),
+      },
+      assets: {
+        total: Number(assetStats?.totalAssets ?? 0),
+        listed: Number(assetStats?.listedAssets ?? 0),
+        rented: Number(assetStats?.rentedAssets ?? 0),
+      },
+    });
   })
 );
 

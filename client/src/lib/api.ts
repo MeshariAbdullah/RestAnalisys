@@ -259,6 +259,16 @@ export const authApi = {
       method: "POST",
       body: JSON.stringify({ nationalId }),
     }),
+  updateProfile: (data: { fullName?: string; phone?: string; nationalAddressJson?: Record<string, string> }) =>
+    request<User>("/auth/me", {
+      method: "PUT",
+      body: JSON.stringify(data),
+    }),
+  changePassword: (currentPassword: string, newPassword: string) =>
+    request<{ ok: boolean; message: string }>("/auth/change-password", {
+      method: "POST",
+      body: JSON.stringify({ currentPassword, newPassword }),
+    }),
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -474,6 +484,19 @@ export const paymentsApi = {
     request<Array<{ id: number; netHalalas: number; status: string; createdAt: string }>>(
       "/payments/payouts/mine"
     ),
+  earningsSummary: () =>
+    request<{
+      earnings: {
+        totalGrossHalalas: number;
+        totalCommissionHalalas: number;
+        totalNetHalalas: number;
+        paidOutHalalas: number;
+        pendingHalalas: number;
+        payoutCount: number;
+      };
+      rentals: { total: number; active: number; completed: number };
+      assets: { total: number; listed: number; rented: number };
+    }>("/payments/earnings/summary"),
 };
 
 // ─────────────────────────────────────────────────────────────────────────────

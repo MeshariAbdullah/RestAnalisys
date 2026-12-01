@@ -27,12 +27,16 @@ import disputesRouter from "./routes/disputes.js";
 import operationsRouter from "./routes/operations.js";
 import adminRouter from "./routes/admin.js";
 import { errorHandler } from "./middleware/errorHandler.js";
+import { requestLogger } from "./middleware/requestLogger.js";
+import { securityHeaders } from "./middleware/securityHeaders.js";
 
 dotenv.config();
 
 const app = express();
 const PORT = parseInt(process.env.PORT ?? "3001");
 
+app.use(securityHeaders);
+app.use(requestLogger);
 app.use(
   cors({
     origin: process.env.CLIENT_URL ?? "http://localhost:5173",
