@@ -19,6 +19,7 @@ import {
 import { chargeCard, refundPayment, generateZatcaInvoice } from "../services/paymentService.js";
 import { computeOwnerPayout } from "../utils/money.js";
 import { recordAudit } from "../services/auditService.js";
+import { notify } from "../services/notificationService.js";
 
 const router = Router();
 
@@ -110,6 +111,15 @@ router.post(
           updatedAt: new Date(),
         })
         .where(eq(rentals.id, rental.id));
+
+      await notify({
+        userId: rental.ownerId,
+        type: "payment.confirmed",
+        title: "Rental confirmed",
+        body: `Rental ${rental.reference} payment captured. The operations team will schedule delivery.`,
+        entityType: "rental",
+        entityId: rental.id,
+      });
     }
 
     await recordAudit({
@@ -212,6 +222,15 @@ router.post(
         status: "processing",
       })
       .returning();
+
+    await notify({
+      userId: rental.ownerId,
+      type: "payout.released",
+      title: "Payout processing",
+      body: `Your payout of ${(payoutCalc.netHalalas / 100).toFixed(2)} SAR for rental ${rental.reference} is being processed.`,
+      entityType: "payout",
+      entityId: payout.id,
+    });
 
     await recordAudit({
       req,

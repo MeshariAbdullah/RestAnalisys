@@ -3,7 +3,7 @@
  */
 
 import { Router } from "express";
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, lte, sql } from "drizzle-orm";
 import { db } from "../db/index.js";
 import {
   users,
@@ -13,12 +13,16 @@ import {
   disputes,
   sanadRecords,
   riskScores,
+  auditLogs,
+  operationalAlerts,
 } from "../db/schema.js";
 import { authenticate, AuthedRequest } from "../middleware/auth.js";
 import { requirePermission } from "../middleware/rbac.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { NotFoundError } from "../utils/errors.js";
+import { AuditLogQuerySchema } from "../utils/schemas.js";
 import { recordAudit } from "../services/auditService.js";
+import { notify } from "../services/notificationService.js";
 
 const router = Router();
 
@@ -218,6 +222,111 @@ router.get(
       .orderBy(desc(riskScores.createdAt))
       .limit(100);
     res.json(rows);
+  })
+);
+
+// ── Audit log viewer ──────────────────────────────────────────────────────
+router.get(
+  "/audit-logs",
+  authenticate,
+  requirePermission("system.audit"),
+  asyncHandler(async (req, res) => {
+    const filter = AuditLogQuerySchema.parse(req.query);
+    const conditions: ReturnType<typeof eq>[] = [];
+
+    if (filter.entityType) conditions.push(eq(auditLogs.entityType, filter.entityType));
+    if (filter.entityId) conditions.push(eq(auditLogs.entityId, filter.entityId));
+    if (filter.actorUserId) conditions.push(eq(auditLogs.actorUserId, filter.actorUserId));
+    if (filter.action) conditions.push(eq(auditLogs.action, filter.action));
+
+    const rows = await db
+      .select()
+      .from(auditLogs)
+      .where(conditions.length > 0 ? and(...conditions) : undefined)
+      .orderBy(desc(auditLogs.createdAt))
+      .limit(filter.limit)
+      .offset(filter.offset);
+
+    const [total] = await db
+      .select({ count: sql<number>`count(*)` })
+      .from(auditLogs)
+      .where(conditions.length > 0 ? and(...conditions) : undefined);
+
+    res.json({
+      items: rows,
+      total: Number(total?.count ?? 0),
+      limit: filter.limit,
+      offset: filter.offset,
+    });
+  })
+);
+
+// ── Late return detection + alert generation ──────────────────────────────
+router.post(
+  "/check-late-returns",
+  authenticate,
+  requirePermission("operations.update"),
+  asyncHandler(async (req: AuthedRequest, res) => {
+    const today = new Date().toISOString().slice(0, 10);
+
+    const lateRentals = await db
+      .select()
+      .from(rentals)
+      .where(
+        and(
+          eq(rentals.status, "active"),
+          lte(rentals.endDate, today)
+        )
+      );
+
+    let alertsCreated = 0;
+    for (const rental of lateRentals) {
+      const [existing] = await db
+        .select({ id: operationalAlerts.id })
+        .from(operationalAlerts)
+        .where(
+          and(
+            eq(operationalAlerts.type, "late_return"),
+            eq(operationalAlerts.subjectId, rental.id),
+            eq(operationalAlerts.status, "open")
+          )
+        )
+        .limit(1);
+
+      if (!existing) {
+        await db.insert(operationalAlerts).values({
+          type: "late_return",
+          severity: "high",
+          subjectType: "rental",
+          subjectId: rental.id,
+          message: `Rental ${rental.reference} is overdue (end date: ${rental.endDate}).`,
+          payloadJson: { rentalId: rental.id, renterId: rental.renterId, endDate: rental.endDate },
+        });
+
+        await notify({
+          userId: rental.renterId,
+          type: "late_return",
+          title: "Rental overdue",
+          body: `Your rental ${rental.reference} is past its return date (${rental.endDate}). Please return the item promptly to avoid penalties.`,
+          entityType: "rental",
+          entityId: rental.id,
+        });
+
+        alertsCreated++;
+      }
+    }
+
+    await recordAudit({
+      req,
+      action: "admin.check_late_returns",
+      entityType: "system",
+      after: { lateCount: lateRentals.length, alertsCreated },
+    });
+
+    res.json({
+      lateRentals: lateRentals.length,
+      newAlerts: alertsCreated,
+    });
   })
 );
 

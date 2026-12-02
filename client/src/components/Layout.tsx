@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { Link, useLocation } from "wouter";
 import { cn } from "@/lib/utils";
 import {
@@ -19,8 +19,12 @@ import {
   Diamond,
   Wallet,
   FileSignature,
+  Bell,
+  CheckCheck,
+  UserCog,
 } from "lucide-react";
-import type { Role, User } from "@/lib/api";
+import type { Role, User, Notification } from "@/lib/api";
+import { notificationsApi } from "@/lib/api";
 import { clearSession, getCurrentUser } from "@/lib/auth";
 
 interface NavItem {
@@ -56,6 +60,7 @@ const NAV: NavItem[] = [
   { href: "/admin/disputes", label: "Disputes", icon: Gavel, roles: ["admin", "super_admin"] },
   { href: "/admin/sanad", label: "Sanad Tracking", icon: FileSignature, roles: ["admin", "super_admin"] },
   { href: "/admin/finance", label: "Financial Overview", icon: Receipt, roles: ["admin", "super_admin"] },
+  { href: "/admin/audit-logs", label: "Audit Logs", icon: FileText, roles: ["admin", "super_admin"] },
 ];
 
 function roleLabel(role: Role): string {
@@ -67,6 +72,100 @@ function roleLabel(role: Role): string {
     admin: "Admin",
     super_admin: "Super Admin",
   }[role];
+}
+
+function NotificationBell() {
+  const [open, setOpen] = useState(false);
+  const [items, setItems] = useState<Notification[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    let mounted = true;
+    const load = () =>
+      notificationsApi
+        .list({ limit: 10, unread: true })
+        .then((r) => {
+          if (mounted) {
+            setItems(r.items);
+            setUnreadCount(r.unreadCount);
+          }
+        })
+        .catch(() => {});
+    load();
+    const interval = setInterval(load, 30_000);
+    return () => {
+      mounted = false;
+      clearInterval(interval);
+    };
+  }, []);
+
+  useEffect(() => {
+    function handleClick(e: MouseEvent) {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    }
+    document.addEventListener("mousedown", handleClick);
+    return () => document.removeEventListener("mousedown", handleClick);
+  }, []);
+
+  async function markAllRead() {
+    await notificationsApi.markAllRead();
+    setItems((prev) => prev.map((n) => ({ ...n, isRead: true })));
+    setUnreadCount(0);
+  }
+
+  return (
+    <div ref={ref} className="relative">
+      <button
+        onClick={() => setOpen(!open)}
+        className="relative p-2 rounded-lg hover:bg-neutral-100 transition-colors"
+      >
+        <Bell className="w-5 h-5 text-neutral-600" />
+        {unreadCount > 0 && (
+          <span className="absolute -top-0.5 -right-0.5 w-5 h-5 bg-red-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center">
+            {unreadCount > 9 ? "9+" : unreadCount}
+          </span>
+        )}
+      </button>
+      {open && (
+        <div className="absolute right-0 top-full mt-2 w-80 bg-white rounded-xl shadow-lg border border-neutral-200 z-50 max-h-96 overflow-hidden flex flex-col">
+          <div className="flex items-center justify-between px-4 py-3 border-b border-neutral-100">
+            <span className="text-sm font-semibold">Notifications</span>
+            {unreadCount > 0 && (
+              <button
+                onClick={markAllRead}
+                className="text-xs text-amber-600 hover:text-amber-700 flex items-center gap-1"
+              >
+                <CheckCheck className="w-3.5 h-3.5" />
+                Mark all read
+              </button>
+            )}
+          </div>
+          <div className="overflow-y-auto flex-1">
+            {items.length === 0 ? (
+              <p className="text-sm text-neutral-400 p-4 text-center">No notifications</p>
+            ) : (
+              items.map((n) => (
+                <div
+                  key={n.id}
+                  className={cn(
+                    "px-4 py-3 border-b border-neutral-50 text-sm",
+                    !n.isRead && "bg-amber-50"
+                  )}
+                >
+                  <p className="font-medium text-neutral-900">{n.title}</p>
+                  <p className="text-neutral-500 text-xs mt-0.5">{n.body}</p>
+                  <p className="text-neutral-400 text-[10px] mt-1">
+                    {new Date(n.createdAt).toLocaleString("en-SA")}
+                  </p>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
 }
 
 export default function Layout({ children }: { children: React.ReactNode }) {
@@ -162,7 +261,19 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         </div>
       </aside>
 
-      <main className="flex-1 overflow-auto">{children}</main>
+      <div className="flex-1 flex flex-col overflow-hidden">
+        {user && (
+          <header className="flex items-center justify-end gap-2 px-6 py-3 border-b border-neutral-200 bg-white shrink-0">
+            <NotificationBell />
+            <Link href="/profile">
+              <a className="p-2 rounded-lg hover:bg-neutral-100 transition-colors" title="Profile">
+                <UserCog className="w-5 h-5 text-neutral-600" />
+              </a>
+            </Link>
+          </header>
+        )}
+        <main className="flex-1 overflow-auto">{children}</main>
+      </div>
     </div>
   );
 }
