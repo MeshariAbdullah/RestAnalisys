@@ -9,7 +9,8 @@ import { eq } from "drizzle-orm";
 import { db } from "../db/index.js";
 import { users } from "../db/schema.js";
 import { signToken, authenticate, AuthedRequest } from "../middleware/auth.js";
-import { LoginSchema, RegisterSchema, NafathVerifySchema } from "../utils/schemas.js";
+import { rateLimit } from "../middleware/rateLimit.js";
+import { LoginSchema, RegisterSchema, NafathVerifySchema, ProfileUpdateSchema } from "../utils/schemas.js";
 import { UnauthorizedError, ConflictError, NotFoundError } from "../utils/errors.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { initiateNafathVerification } from "../services/nafathService.js";
@@ -19,6 +20,7 @@ const router = Router();
 
 router.post(
   "/register",
+  rateLimit({ windowMs: 60 * 60 * 1000, maxRequests: 5, message: "Too many registration attempts" }),
   asyncHandler(async (req, res) => {
     const input = RegisterSchema.parse(req.body);
 
@@ -77,6 +79,7 @@ router.post(
 
 router.post(
   "/login",
+  rateLimit({ windowMs: 15 * 60 * 1000, maxRequests: 10, message: "Too many login attempts" }),
   asyncHandler(async (req, res) => {
     const { email, password } = LoginSchema.parse(req.body);
     const [user] = await db
@@ -170,6 +173,59 @@ router.get(
       .where(eq(users.id, req.user!.userId))
       .limit(1);
     if (!user) throw new NotFoundError("User");
+
+    return res.json({
+      id: user.id,
+      email: user.email,
+      fullName: user.fullName,
+      role: user.role,
+      phoneE164: user.phoneE164,
+      nationalId: user.nationalId,
+      nafathVerified: user.nafathVerified,
+      kycStatus: user.kycStatus,
+      phoneVerified: user.phoneVerified,
+      emailVerified: user.emailVerified,
+      trustScore: user.trustScore,
+      riskCategory: user.riskCategory,
+      isBlocked: user.isBlocked,
+    });
+  })
+);
+
+router.patch(
+  "/profile",
+  authenticate,
+  asyncHandler(async (req: AuthedRequest, res) => {
+    const input = ProfileUpdateSchema.parse(req.body);
+    const userId = req.user!.userId;
+
+    const [before] = await db
+      .select()
+      .from(users)
+      .where(eq(users.id, userId))
+      .limit(1);
+    if (!before) throw new NotFoundError("User");
+
+    const updates: Record<string, unknown> = { updatedAt: new Date() };
+    if (input.fullName) updates.fullName = input.fullName;
+    if (input.phoneE164) updates.phoneE164 = input.phoneE164;
+
+    await db.update(users).set(updates).where(eq(users.id, userId));
+
+    const [user] = await db
+      .select()
+      .from(users)
+      .where(eq(users.id, userId))
+      .limit(1);
+
+    await recordAudit({
+      req,
+      action: "auth.profile.update",
+      entityType: "user",
+      entityId: userId,
+      before: { fullName: before.fullName, phoneE164: before.phoneE164 },
+      after: { fullName: user.fullName, phoneE164: user.phoneE164 },
+    });
 
     return res.json({
       id: user.id,

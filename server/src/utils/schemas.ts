@@ -46,6 +46,18 @@ export const NafathVerifySchema = z.object({
   nationalId: SaudiNationalId,
 });
 
+export const ProfileUpdateSchema = z
+  .object({
+    fullName: z.string().min(2).max(100).optional(),
+    phoneE164: z
+      .string()
+      .regex(/^\+[1-9]\d{6,14}$/, "Invalid E.164 phone number")
+      .optional(),
+  })
+  .refine((data) => data.fullName || data.phoneE164, {
+    message: "At least one field required",
+  });
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Assets (owner submission + admin review)
 // ─────────────────────────────────────────────────────────────────────────────
