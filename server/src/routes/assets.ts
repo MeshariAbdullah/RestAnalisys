@@ -13,7 +13,7 @@
 import { Router } from "express";
 import { and, asc, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { db } from "../db/index.js";
-import { assets, inspections, users, inventoryMovements } from "../db/schema.js";
+import { assets, inspections, users, inventoryMovements, rentals } from "../db/schema.js";
 import { authenticate, AuthedRequest } from "../middleware/auth.js";
 import { requirePermission } from "../middleware/rbac.js";
 import {
@@ -414,6 +414,41 @@ router.get(
       throw new ForbiddenError();
     }
     res.json(asset);
+  })
+);
+
+// ── Owner: rental history for my assets ───────────────────────────────────
+router.get(
+  "/:id/rentals",
+  authenticate,
+  asyncHandler(async (req: AuthedRequest, res) => {
+    const id = Number(req.params.id);
+    const [asset] = await db.select().from(assets).where(eq(assets.id, id)).limit(1);
+    if (!asset) throw new NotFoundError("Asset");
+    if (req.user!.role === "owner" && asset.ownerId !== req.user!.userId) {
+      throw new ForbiddenError();
+    }
+
+    const rows = await db
+      .select({
+        id: rentals.id,
+        reference: rentals.reference,
+        status: rentals.status,
+        startDate: rentals.startDate,
+        endDate: rentals.endDate,
+        durationDays: rentals.durationDays,
+        dailyPriceHalalas: rentals.dailyPriceHalalas,
+        rentalSubtotalHalalas: rentals.rentalSubtotalHalalas,
+        totalPayableHalalas: rentals.totalPayableHalalas,
+        confirmedAt: rentals.confirmedAt,
+        closedAt: rentals.closedAt,
+        createdAt: rentals.createdAt,
+      })
+      .from(rentals)
+      .where(eq(rentals.assetId, id))
+      .orderBy(desc(rentals.createdAt));
+
+    res.json(rows);
   })
 );
 
