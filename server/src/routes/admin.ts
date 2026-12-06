@@ -4,6 +4,8 @@
 
 import { Router } from "express";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import bcrypt from "bcryptjs";
+import { z } from "zod";
 import { db } from "../db/index.js";
 import {
   users,
@@ -13,12 +15,40 @@ import {
   disputes,
   sanadRecords,
   riskScores,
+  auditLogs,
 } from "../db/schema.js";
 import { authenticate, AuthedRequest } from "../middleware/auth.js";
 import { requirePermission } from "../middleware/rbac.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { NotFoundError } from "../utils/errors.js";
 import { recordAudit } from "../services/auditService.js";
+
+const CreateStaffSchema = z.object({
+  email: z.string().email(),
+  password: z.string().min(8, "Password must be at least 8 characters"),
+  fullName: z.string().min(2),
+  role: z.enum(["admin", "operations", "inspector"]),
+});
+
+const userColumns = {
+  id: users.id,
+  email: users.email,
+  phoneE164: users.phoneE164,
+  fullName: users.fullName,
+  role: users.role,
+  nationalId: users.nationalId,
+  nafathVerified: users.nafathVerified,
+  kycStatus: users.kycStatus,
+  phoneVerified: users.phoneVerified,
+  emailVerified: users.emailVerified,
+  trustScore: users.trustScore,
+  riskCategory: users.riskCategory,
+  isBlocked: users.isBlocked,
+  blockedReason: users.blockedReason,
+  createdAt: users.createdAt,
+  updatedAt: users.updatedAt,
+  lastLoginAt: users.lastLoginAt,
+} as const;
 
 const router = Router();
 
@@ -133,7 +163,7 @@ router.get(
   requirePermission("user.read"),
   asyncHandler(async (req, res) => {
     const role = (req.query.role as string | undefined) ?? undefined;
-    const query = db.select().from(users);
+    const query = db.select(userColumns).from(users);
     const rows = role
       ? await query.where(eq(users.role, role as any)).limit(200)
       : await query.limit(200);
@@ -149,7 +179,7 @@ router.post(
   asyncHandler(async (req: AuthedRequest, res) => {
     const id = Number(req.params.id);
     const { reason, block } = req.body as { reason?: string; block: boolean };
-    const [user] = await db.select().from(users).where(eq(users.id, id)).limit(1);
+    const [user] = await db.select(userColumns).from(users).where(eq(users.id, id)).limit(1);
     if (!user) throw new NotFoundError("User");
     const [updated] = await db
       .update(users)
@@ -159,7 +189,7 @@ router.post(
         updatedAt: new Date(),
       })
       .where(eq(users.id, id))
-      .returning();
+      .returning(userColumns);
     await recordAudit({
       req,
       action: block ? "user.block" : "user.unblock",
@@ -178,29 +208,25 @@ router.post(
   authenticate,
   requirePermission("user.create_staff"),
   asyncHandler(async (req: AuthedRequest, res) => {
-    const { email, fullName, role, passwordHash } = req.body as {
-      email: string;
-      fullName: string;
-      role: "admin" | "operations" | "inspector";
-      passwordHash: string;
-    };
+    const input = CreateStaffSchema.parse(req.body);
+    const passwordHash = await bcrypt.hash(input.password, 10);
     const [user] = await db
       .insert(users)
       .values({
-        email,
-        fullName,
-        role,
+        email: input.email,
+        fullName: input.fullName,
+        role: input.role,
         passwordHash,
         nafathVerified: true,
         kycStatus: "verified",
       })
-      .returning();
+      .returning(userColumns);
     await recordAudit({
       req,
       action: "user.create_staff",
       entityType: "user",
       entityId: user.id,
-      after: { email, role },
+      after: { email: input.email, role: input.role },
     });
     res.status(201).json(user);
   })
@@ -218,6 +244,41 @@ router.get(
       .orderBy(desc(riskScores.createdAt))
       .limit(100);
     res.json(rows);
+  })
+);
+
+// ── Audit logs viewer ─────────────────────────────────────────────────────
+router.get(
+  "/audit-logs",
+  authenticate,
+  requirePermission("system.audit"),
+  asyncHandler(async (req, res) => {
+    const limit = Math.min(Number(req.query.limit) || 50, 200);
+    const offset = Math.max(Number(req.query.offset) || 0, 0);
+    const entityType = req.query.entityType as string | undefined;
+    const action = req.query.action as string | undefined;
+
+    let query = db.select().from(auditLogs).orderBy(desc(auditLogs.createdAt)).$dynamic();
+
+    if (entityType) {
+      query = query.where(eq(auditLogs.entityType, entityType));
+    }
+    if (action) {
+      query = query.where(sql`${auditLogs.action} ilike ${'%' + action + '%'}`);
+    }
+
+    const rows = await query.limit(limit).offset(offset);
+
+    const [totalRow] = await db
+      .select({ count: sql<number>`count(*)` })
+      .from(auditLogs);
+
+    res.json({
+      items: rows,
+      total: Number(totalRow?.count ?? 0),
+      limit,
+      offset,
+    });
   })
 );
 

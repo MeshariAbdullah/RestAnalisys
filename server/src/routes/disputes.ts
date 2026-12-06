@@ -35,6 +35,14 @@ router.post(
       ["admin", "operations", "super_admin"].includes(req.user!.role);
     if (!actorIsParty) throw new ForbiddenError();
 
+    const disputeableStatuses = [
+      "confirmed", "out_for_delivery", "active",
+      "return_in_transit", "under_inspection",
+    ];
+    if (!disputeableStatuses.includes(rental.status)) {
+      throw new LegalStateError(`Cannot open dispute for rental in status ${rental.status}`);
+    }
+
     const [dispute] = await db
       .insert(disputes)
       .values({
@@ -134,11 +142,21 @@ router.post(
       .where(eq(disputes.id, input.disputeId))
       .returning();
 
-    // Escalate to enforcement if legally flagged
+    const [rental] = await db
+      .select()
+      .from(rentals)
+      .where(eq(rentals.id, dispute.rentalId))
+      .limit(1);
+
     if (input.resolution === "escalated_to_legal") {
       await db
         .update(rentals)
         .set({ status: "enforcement", updatedAt: new Date() })
+        .where(eq(rentals.id, dispute.rentalId));
+    } else if (rental && rental.status === "in_dispute") {
+      await db
+        .update(rentals)
+        .set({ status: "active", updatedAt: new Date() })
         .where(eq(rentals.id, dispute.rentalId));
     }
 
