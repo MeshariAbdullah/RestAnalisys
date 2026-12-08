@@ -19,7 +19,15 @@ import { assetsApi, inspectionsApi } from "@/lib/api";
 type Grade = "A" | "B" | "C" | "D";
 type Risk = "low" | "medium" | "high" | "ultra_high";
 
-export default function InspectionForm({ assetId }: { assetId: number }) {
+export default function InspectionForm({
+  assetId,
+  rentalId,
+  type = "intake",
+}: {
+  assetId: number;
+  rentalId?: number;
+  type?: "intake" | "return";
+}) {
   const [, navigate] = useLocation();
   const [authenticityVerified, setAuthenticityVerified] = useState(true);
   const [authenticityNotes, setAuthenticityNotes] = useState("");
@@ -31,6 +39,8 @@ export default function InspectionForm({ assetId }: { assetId: number }) {
   const [riskCategory, setRiskCategory] = useState<Risk>("medium");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [returnHint, setReturnHint] = useState<string | null>(null);
+  const isReturn = type === "return";
 
   const { data: asset } = useQuery({
     queryKey: ["asset", assetId],
@@ -49,7 +59,7 @@ export default function InspectionForm({ assetId }: { assetId: number }) {
       if (!marketValueHalalas || !recommendedDailyPriceHalalas) {
         throw new Error("Market value and daily price are required");
       }
-      await inspectionsApi.createIntake({
+      const baseData = {
         assetId,
         authenticityVerified,
         authenticityNotes: authenticityNotes || undefined,
@@ -59,7 +69,20 @@ export default function InspectionForm({ assetId }: { assetId: number }) {
         marketValueHalalas,
         recommendedDailyPriceHalalas,
         riskCategory,
-      });
+      };
+      if (isReturn && rentalId) {
+        const result = await inspectionsApi.createReturn({
+          ...baseData,
+          rentalId,
+        });
+        if (result.hint) {
+          setReturnHint(result.hint);
+          setSubmitting(false);
+          return;
+        }
+      } else {
+        await inspectionsApi.createIntake(baseData);
+      }
       navigate("/inspector");
     } catch (err) {
       setError((err as Error).message ?? "Submission failed");
@@ -72,13 +95,15 @@ export default function InspectionForm({ assetId }: { assetId: number }) {
     <div className="p-8 max-w-3xl mx-auto">
       <div className="flex items-center gap-3 mb-2 text-sm text-neutral-500">
         <ClipboardCheck className="w-4 h-4" />
-        Intake inspection
+        {isReturn ? "Return inspection" : "Intake inspection"}
       </div>
       <h1 className="text-3xl font-bold mb-1">
         {asset ? `${asset.brand} — ${asset.title}` : "Inspection report"}
       </h1>
       <p className="text-neutral-500 mb-8">
-        Authenticate, grade and valuate the asset.
+        {isReturn
+          ? "Inspect the returned asset and assess condition changes."
+          : "Authenticate, grade and valuate the asset."}
       </p>
 
       <form onSubmit={handleSubmit}>
@@ -209,13 +234,34 @@ export default function InspectionForm({ assetId }: { assetId: number }) {
           </div>
         )}
 
+        {returnHint && (
+          <div className="mt-4 text-sm bg-amber-50 border border-amber-200 rounded p-4">
+            <p className="font-semibold text-amber-800 mb-1">Return inspection result</p>
+            <p className="text-amber-700">
+              Condition assessment: <span className="font-medium">{returnHint}</span>
+            </p>
+            <Button
+              type="button"
+              className="mt-3 bg-amber-500 text-neutral-950 hover:bg-amber-400"
+              onClick={() => navigate("/inspector")}
+            >
+              Back to queue
+            </Button>
+          </div>
+        )}
+
+        {!returnHint && (
         <div className="flex gap-3 mt-6">
           <Button
             type="submit"
             disabled={submitting}
             className="bg-amber-500 text-neutral-950 hover:bg-amber-400"
           >
-            {submitting ? "Submitting…" : "Submit inspection report"}
+            {submitting
+              ? "Submitting…"
+              : isReturn
+                ? "Submit return report"
+                : "Submit inspection report"}
           </Button>
           <Button
             type="button"
@@ -225,6 +271,7 @@ export default function InspectionForm({ assetId }: { assetId: number }) {
             Cancel
           </Button>
         </div>
+        )}
       </form>
     </div>
   );

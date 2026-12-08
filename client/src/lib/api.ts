@@ -72,6 +72,8 @@ export interface User {
   nationalId?: string;
   nafathVerified: boolean;
   kycStatus: "unverified" | "pending" | "verified" | "rejected";
+  phoneVerified?: boolean;
+  emailVerified?: boolean;
   trustScore: number;
   riskCategory: "low" | "medium" | "high" | "ultra_high";
   isBlocked?: boolean;
@@ -259,6 +261,19 @@ export const authApi = {
       method: "POST",
       body: JSON.stringify({ nationalId }),
     }),
+  updateProfile: (data: { fullName?: string; phoneE164?: string }) =>
+    request<User>("/auth/profile", {
+      method: "PUT",
+      body: JSON.stringify(data),
+    }),
+  activity: () =>
+    request<Array<{
+      id: number;
+      action: string;
+      entityType: string;
+      entityId: number | null;
+      createdAt: string;
+    }>>("/auth/activity"),
 };
 
 // ─────────────────────────────────────────────────────────────────────────────

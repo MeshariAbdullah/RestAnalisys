@@ -84,10 +84,11 @@ async function buildRiskFeatures(userId: number, assetValueHalalas: number): Pro
       completed: sql<number>`count(*) filter (where status in ('closed','closed_with_penalty'))`,
       disputed: sql<number>`count(*) filter (where status in ('in_dispute','enforcement'))`,
       cancelled: sql<number>`count(*) filter (where status = 'cancelled')`,
+      lateReturns: sql<number>`count(*) filter (where status in ('closed','closed_with_penalty') and returned_at > (end_date::timestamp + interval '1 day'))`,
     })
     .from(rentals)
     .where(eq(rentals.renterId, userId));
-  const row = stats[0] ?? { completed: 0, disputed: 0, cancelled: 0 };
+  const row = stats[0] ?? { completed: 0, disputed: 0, cancelled: 0, lateReturns: 0 };
 
   const accountAgeDays = Math.max(
     0,
@@ -99,7 +100,7 @@ async function buildRiskFeatures(userId: number, assetValueHalalas: number): Pro
     completedRentals: Number(row.completed ?? 0),
     disputedRentals: Number(row.disputed ?? 0),
     cancelledRentals: Number(row.cancelled ?? 0),
-    lateReturns: 0, // TODO: derive from return inspections vs end_date
+    lateReturns: Number(row.lateReturns ?? 0),
     nafathVerified: user.nafathVerified,
     kycVerified: user.kycStatus === "verified",
     phoneVerified: user.phoneVerified,
@@ -109,6 +110,42 @@ async function buildRiskFeatures(userId: number, assetValueHalalas: number): Pro
     userRole: user.role,
     countryIsSaudi: true,
   };
+}
+
+async function recalcTrustScore(renterId: number): Promise<void> {
+  const stats = await db
+    .select({
+      closedClean: sql<number>`count(*) filter (where status = 'closed')`,
+      closedPenalty: sql<number>`count(*) filter (where status = 'closed_with_penalty')`,
+      disputed: sql<number>`count(*) filter (where status in ('in_dispute','enforcement'))`,
+      cancelled: sql<number>`count(*) filter (where status = 'cancelled')`,
+    })
+    .from(rentals)
+    .where(eq(rentals.renterId, renterId));
+  const row = stats[0] ?? { closedClean: 0, closedPenalty: 0, disputed: 0, cancelled: 0 };
+
+  const score = Math.min(
+    100,
+    Math.max(
+      0,
+      50
+        + Number(row.closedClean) * 5
+        - Number(row.disputed) * 15
+        - Number(row.cancelled) * 5
+        - Number(row.closedPenalty) * 8
+    )
+  );
+
+  const riskCategory =
+    score >= 70 ? "low" as const
+    : score >= 40 ? "medium" as const
+    : score >= 20 ? "high" as const
+    : "ultra_high" as const;
+
+  await db
+    .update(users)
+    .set({ trustScore: score, riskCategory, updatedAt: new Date() })
+    .where(eq(users.id, renterId));
 }
 
 // ── Quote (no side effects) ─────────────────────────────────────────────────
@@ -509,6 +546,29 @@ router.post(
         .update(assets)
         .set({ status: "listed", updatedAt: new Date() })
         .where(eq(assets.id, rental.assetId));
+
+      // Auto-discharge Sanad and legal commitment on clean close
+      await db
+        .update(sanadRecords)
+        .set({ status: "discharged", updatedAt: new Date() })
+        .where(
+          and(
+            eq(sanadRecords.rentalId, id),
+            sql`${sanadRecords.status} in ('active', 'signed')`
+          )
+        );
+      await db
+        .update(legalCommitments)
+        .set({ status: "discharged", dischargedAt: new Date(), updatedAt: new Date() })
+        .where(
+          and(
+            eq(legalCommitments.rentalId, id),
+            sql`${legalCommitments.status} in ('active', 'signed')`
+          )
+        );
+
+      await recalcTrustScore(rental.renterId);
+
       await recordAudit({
         req,
         action: "rental.close_clean",
@@ -540,6 +600,8 @@ router.post(
         .update(assets)
         .set({ status: "listed", updatedAt: new Date() })
         .where(eq(assets.id, rental.assetId));
+      await recalcTrustScore(rental.renterId);
+
       await recordAudit({
         req,
         action: "rental.close_penalty",
@@ -573,6 +635,8 @@ router.post(
       message: `Rental ${rental.reference} requires Sanad execution for ${outcome}.`,
       payloadJson: { outcome, rentalId: id },
     });
+
+    await recalcTrustScore(rental.renterId);
 
     await recordAudit({
       req,

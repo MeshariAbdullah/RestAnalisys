@@ -1,17 +1,27 @@
 import React from "react";
 import { Link } from "wouter";
 import { useQuery } from "@tanstack/react-query";
-import { ClipboardCheck, Diamond } from "lucide-react";
+import { ClipboardCheck, Diamond, RotateCcw } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { inspectionsApi, formatSar, type Asset } from "@/lib/api";
+import { inspectionsApi, rentalsApi, formatSar, type Asset, type Rental } from "@/lib/api";
 
 export default function InspectorDashboard() {
   const { data, isLoading } = useQuery({
     queryKey: ["inspection-queue"],
     queryFn: () => inspectionsApi.queue(),
   });
+
+  const returnQuery = useQuery({
+    queryKey: ["return-inspection-queue"],
+    queryFn: async () => {
+      const all = await rentalsApi.list();
+      return all.filter((r: Rental) => r.status === "under_inspection");
+    },
+  });
+
+  const returnRentals = returnQuery.data ?? [];
 
   return (
     <div className="p-8 max-w-5xl mx-auto">
@@ -24,16 +34,17 @@ export default function InspectorDashboard() {
         Assets awaiting authentication, valuation or return inspection.
       </p>
 
+      <h2 className="text-xl font-bold mb-4">Intake inspections</h2>
       {isLoading ? (
         <p className="text-neutral-500">Loading…</p>
       ) : !data || data.length === 0 ? (
-        <Card>
+        <Card className="mb-8">
           <CardContent className="p-12 text-center text-neutral-500">
-            No assets in the queue right now.
+            No assets awaiting intake inspection.
           </CardContent>
         </Card>
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-3 mb-8">
           {data.map((asset: Asset) => (
             <Card key={asset.id}>
               <CardContent className="p-5 flex items-center gap-4">
@@ -65,6 +76,53 @@ export default function InspectorDashboard() {
                 <Link href={`/inspector/report/${asset.id}`}>
                   <Button className="bg-amber-500 text-neutral-950 hover:bg-amber-400">
                     Inspect
+                  </Button>
+                </Link>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
+
+      <h2 className="text-xl font-bold mb-4 flex items-center gap-2">
+        <RotateCcw className="w-5 h-5" />
+        Return inspections
+      </h2>
+      {returnQuery.isLoading ? (
+        <p className="text-neutral-500">Loading…</p>
+      ) : returnRentals.length === 0 ? (
+        <Card>
+          <CardContent className="p-12 text-center text-neutral-500">
+            No rentals awaiting return inspection.
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="space-y-3">
+          {returnRentals.map((rental: Rental) => (
+            <Card key={rental.id}>
+              <CardContent className="p-5 flex items-center gap-4">
+                <div className="w-16 h-16 bg-blue-50 rounded-md flex items-center justify-center shrink-0">
+                  <RotateCcw className="w-8 h-8 text-blue-400" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="font-mono text-xs text-neutral-500">
+                    {rental.reference}
+                  </p>
+                  <p className="font-semibold">
+                    Rental #{rental.id} — Asset #{rental.assetId}
+                  </p>
+                  <div className="flex items-center gap-2 mt-2">
+                    <Badge className="bg-amber-100 text-amber-800 border-0">
+                      under inspection
+                    </Badge>
+                    <span className="text-xs text-neutral-500">
+                      {rental.startDate} → {rental.endDate} ({rental.durationDays} days)
+                    </span>
+                  </div>
+                </div>
+                <Link href={`/inspector/return/${rental.id}/${rental.assetId}`}>
+                  <Button className="bg-blue-600 text-white hover:bg-blue-500">
+                    Return report
                   </Button>
                 </Link>
               </CardContent>
