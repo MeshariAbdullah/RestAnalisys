@@ -55,6 +55,23 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 // Types
 // ─────────────────────────────────────────────────────────────────────────────
 
+export interface PaginationParams {
+  page?: number;
+  limit?: number;
+}
+
+export interface Pagination {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+}
+
+export interface PaginatedResponse<T> {
+  items: T[];
+  pagination: Pagination;
+}
+
 export type Role =
   | "renter"
   | "owner"
@@ -259,6 +276,20 @@ export const authApi = {
       method: "POST",
       body: JSON.stringify({ nationalId }),
     }),
+  profile: () =>
+    request<User & { createdAt: string; lastLoginAt?: string; nationalAddressJson?: Record<string, string>; phoneVerified?: boolean; emailVerified?: boolean }>(
+      "/auth/profile"
+    ),
+  updateProfile: (data: { fullName?: string; phoneE164?: string; address?: Record<string, string> }) =>
+    request<User>("/auth/profile", {
+      method: "PUT",
+      body: JSON.stringify(data),
+    }),
+  changePassword: (currentPassword: string, newPassword: string) =>
+    request<{ message: string }>("/auth/password", {
+      method: "PUT",
+      body: JSON.stringify({ currentPassword, newPassword }),
+    }),
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -266,12 +297,26 @@ export const authApi = {
 // ─────────────────────────────────────────────────────────────────────────────
 
 export const assetsApi = {
-  listings: (params?: { category?: string; brand?: string; limit?: number }) => {
+  listings: (params?: {
+    category?: string;
+    brand?: string;
+    search?: string;
+    minPrice?: number;
+    maxPrice?: number;
+    sort?: "price_asc" | "price_desc" | "newest" | "popular";
+    limit?: number;
+    page?: number;
+  }) => {
     const qs = new URLSearchParams();
     if (params?.category) qs.set("category", params.category);
     if (params?.brand) qs.set("brand", params.brand);
+    if (params?.search) qs.set("search", params.search);
+    if (params?.minPrice != null) qs.set("minPrice", String(params.minPrice));
+    if (params?.maxPrice != null) qs.set("maxPrice", String(params.maxPrice));
+    if (params?.sort) qs.set("sort", params.sort);
     if (params?.limit) qs.set("limit", String(params.limit));
-    return request<{ items: Asset[]; count: number }>(`/assets/listings?${qs}`);
+    if (params?.page) qs.set("page", String(params.page));
+    return request<{ items: Asset[]; count: number; pagination: Pagination }>(`/assets/listings?${qs}`);
   },
   listingDetail: (id: number) => request<Asset>(`/assets/listings/${id}`),
   mine: () => request<Asset[]>("/assets/mine"),
@@ -393,8 +438,18 @@ export const rentalsApi = {
       method: "POST",
       body: JSON.stringify(data),
     }),
-  mine: () => request<Rental[]>("/rentals/mine"),
-  list: () => request<Rental[]>("/rentals"),
+  mine: (params?: PaginationParams) => {
+    const qs = new URLSearchParams();
+    if (params?.page) qs.set("page", String(params.page));
+    if (params?.limit) qs.set("limit", String(params.limit));
+    return request<PaginatedResponse<Rental>>(`/rentals/mine?${qs}`);
+  },
+  list: (params?: PaginationParams) => {
+    const qs = new URLSearchParams();
+    if (params?.page) qs.set("page", String(params.page));
+    if (params?.limit) qs.set("limit", String(params.limit));
+    return request<PaginatedResponse<Rental>>(`/rentals?${qs}`);
+  },
   get: (id: number) =>
     request<{
       rental: Rental;
@@ -525,7 +580,12 @@ export const operationsApi = {
       openAlerts: number;
       inventoryCounts: Array<{ status: string; count: number }>;
     }>("/operations/summary"),
-  shipments: () => request<Shipment[]>("/operations/shipments"),
+  shipments: (params?: PaginationParams) => {
+    const qs = new URLSearchParams();
+    if (params?.page) qs.set("page", String(params.page));
+    if (params?.limit) qs.set("limit", String(params.limit));
+    return request<PaginatedResponse<Shipment>>(`/operations/shipments?${qs}`);
+  },
   scheduleShipment: (data: {
     assetId: number;
     rentalId?: number;
@@ -548,10 +608,12 @@ export const operationsApi = {
     request<Array<{ id: number; title: string; brand: string; status: string }>>(
       "/operations/inventory"
     ),
-  alerts: () =>
-    request<Array<{ id: number; type: string; severity: string; message: string; status: string; createdAt: string }>>(
-      "/operations/alerts"
-    ),
+  alerts: (params?: PaginationParams) => {
+    const qs = new URLSearchParams();
+    if (params?.page) qs.set("page", String(params.page));
+    if (params?.limit) qs.set("limit", String(params.limit));
+    return request<PaginatedResponse<{ id: number; type: string; severity: string; message: string; status: string; createdAt: string }>>(`/operations/alerts?${qs}`);
+  },
   resolveAlert: (id: number) =>
     request(`/operations/alerts/${id}/resolve`, { method: "POST" }),
 };
@@ -567,9 +629,12 @@ export const adminApi = {
       "/admin/revenue-trend"
     ),
   lowTrustUsers: () => request<User[]>("/admin/risk/low-trust"),
-  users: (role?: string) => {
-    const qs = role ? `?role=${role}` : "";
-    return request<User[]>(`/admin/users${qs}`);
+  users: (role?: string, params?: PaginationParams) => {
+    const qs = new URLSearchParams();
+    if (role) qs.set("role", role);
+    if (params?.page) qs.set("page", String(params.page));
+    if (params?.limit) qs.set("limit", String(params.limit));
+    return request<PaginatedResponse<User>>(`/admin/users?${qs}`);
   },
   blockUser: (id: number, block: boolean, reason?: string) =>
     request<User>(`/admin/users/${id}/block`, {
@@ -582,6 +647,29 @@ export const adminApi = {
 
 export const healthApi = {
   check: () => request<{ ok: boolean; service: string; version: string; integrations: Record<string, boolean> }>("/health"),
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Notifications
+// ─────────────────────────────────────────────────────────────────────────────
+
+export interface AppNotification {
+  id: number;
+  userId: number;
+  channel: string;
+  templateKey: string;
+  subject?: string;
+  bodyPreview?: string;
+  status: "pending" | "sent" | "failed" | "read";
+  sentAt?: string;
+  readAt?: string;
+  createdAt: string;
+}
+
+export const notificationsApi = {
+  mine: () => request<AppNotification[]>("/notifications/mine"),
+  markRead: (id: number) =>
+    request<AppNotification>(`/notifications/${id}/read`, { method: "POST" }),
 };
 
 // ─────────────────────────────────────────────────────────────────────────────

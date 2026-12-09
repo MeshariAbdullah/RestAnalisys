@@ -34,7 +34,7 @@ export default function AlertsPage() {
 
       {isLoading ? (
         <p className="text-neutral-500">Loading…</p>
-      ) : !data || data.length === 0 ? (
+      ) : !data || data.items.length === 0 ? (
         <Card>
           <CardContent className="p-12 text-center text-neutral-500">
             <CheckCircle2 className="w-12 h-12 mx-auto mb-3 text-green-300" />
@@ -43,7 +43,7 @@ export default function AlertsPage() {
         </Card>
       ) : (
         <div className="space-y-3">
-          {data.map((a) => (
+          {data.items.map((a) => (
             <Card
               key={a.id}
               className={a.status === "open" ? "" : "opacity-60"}

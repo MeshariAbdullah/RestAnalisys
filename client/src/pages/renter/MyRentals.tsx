@@ -58,7 +58,7 @@ export default function MyRentals() {
             />
           ))}
         </div>
-      ) : !data || data.length === 0 ? (
+      ) : !data || data.items.length === 0 ? (
         <Card>
           <CardContent className="p-12 text-center text-neutral-500">
             <Package className="w-12 h-12 mx-auto mb-3 text-neutral-300" />
@@ -73,7 +73,7 @@ export default function MyRentals() {
         </Card>
       ) : (
         <div className="space-y-4">
-          {data.map((r: Rental) => (
+          {data.items.map((r: Rental) => (
             <Card key={r.id}>
               <CardContent className="p-6">
                 <div className="flex items-start justify-between gap-6 flex-wrap">

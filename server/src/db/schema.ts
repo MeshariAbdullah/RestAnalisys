@@ -169,6 +169,13 @@ export const shipmentDirectionEnum = pgEnum("shipment_direction", [
   "platform_to_owner",
 ]);
 
+export const notificationStatusEnum = pgEnum("notification_status", [
+  "pending",
+  "sent",
+  "failed",
+  "read",
+]);
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Core identity
 // ─────────────────────────────────────────────────────────────────────────────
@@ -697,6 +704,30 @@ export const integrationEvents = pgTable("integration_events", {
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
+// Notifications
+// ─────────────────────────────────────────────────────────────────────────────
+
+export const notifications = pgTable(
+  "notifications",
+  {
+    id: serial("id").primaryKey(),
+    userId: integer("user_id").references(() => users.id).notNull(),
+    channel: text("channel").notNull().default("email"), // email | sms | push
+    templateKey: text("template_key").notNull(),
+    subject: text("subject"),
+    bodyPreview: text("body_preview"),
+    status: notificationStatusEnum("status").notNull().default("pending"),
+    sentAt: timestamp("sent_at"),
+    readAt: timestamp("read_at"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (t) => ({
+    userIdx: index("notifications_user_idx").on(t.userId),
+    statusIdx: index("notifications_status_idx").on(t.status),
+  })
+);
+
+// ─────────────────────────────────────────────────────────────────────────────
 // Type exports
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -713,3 +744,4 @@ export type SanadRecord = typeof sanadRecords.$inferSelect;
 export type Payment = typeof payments.$inferSelect;
 export type Dispute = typeof disputes.$inferSelect;
 export type Shipment = typeof shipments.$inferSelect;
+export type Notification = typeof notifications.$inferSelect;

@@ -11,7 +11,7 @@
  */
 
 import { Router } from "express";
-import { and, asc, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, ilike, inArray, lte, or, sql } from "drizzle-orm";
 import { db } from "../db/index.js";
 import { assets, inspections, users, inventoryMovements } from "../db/schema.js";
 import { authenticate, AuthedRequest } from "../middleware/auth.js";
@@ -20,10 +20,12 @@ import {
   AssetSubmissionSchema,
   AssetApprovalSchema,
   AssetListingFilter,
+  PaginationSchema,
 } from "../utils/schemas.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { ForbiddenError, NotFoundError, LegalStateError } from "../utils/errors.js";
 import { recordAudit } from "../services/auditService.js";
+import { sendNotification } from "../services/notificationService.js";
 
 const router = Router();
 
@@ -256,6 +258,13 @@ router.post(
       after: updated,
     });
 
+    sendNotification({
+      userId: asset.ownerId,
+      channel: "email",
+      templateKey: approved ? "asset_approved" : "asset_rejected",
+      vars: { assetTitle: asset.title, assetId: String(assetId) },
+    });
+
     res.json(updated);
   })
 );
@@ -314,30 +323,81 @@ router.get(
 
     if (filter.category) conditions.push(eq(assets.category, filter.category));
     if (filter.brand) conditions.push(eq(assets.brand, filter.brand));
+
+    if (filter.search) {
+      const pattern = `%${filter.search}%`;
+      conditions.push(
+        or(
+          ilike(assets.title, pattern),
+          ilike(assets.brand, pattern),
+          ilike(assets.model, pattern),
+        )!
+      );
+    }
+
+    if (filter.minPrice != null) {
+      conditions.push(gte(assets.dailyRentalPriceHalalas, Math.round(filter.minPrice * 100)));
+    }
+    if (filter.maxPrice != null) {
+      conditions.push(lte(assets.dailyRentalPriceHalalas, Math.round(filter.maxPrice * 100)));
+    }
     if (filter.minDaily)
       conditions.push(gte(assets.dailyRentalPriceHalalas, filter.minDaily));
     if (filter.maxDaily)
       conditions.push(lte(assets.dailyRentalPriceHalalas, filter.maxDaily));
 
-    const rows = await db
+    let orderBy;
+    switch (filter.sort) {
+      case "price_asc":
+        orderBy = asc(assets.dailyRentalPriceHalalas);
+        break;
+      case "price_desc":
+        orderBy = desc(assets.dailyRentalPriceHalalas);
+        break;
+      case "popular":
+        orderBy = desc(assets.evaluatedValueHalalas);
+        break;
+      case "newest":
+      default:
+        orderBy = desc(assets.createdAt);
+        break;
+    }
+
+    const { page } = PaginationSchema.parse(req.query);
+    const limit = filter.limit;
+    const whereClause = and(...conditions);
+
+    const [{ total }] = await db
+      .select({ total: sql<number>`count(*)` })
+      .from(assets)
+      .where(whereClause);
+
+    const items = await db
       .select({
         id: assets.id,
         title: assets.title,
         brand: assets.brand,
         model: assets.model,
         category: assets.category,
+        description: assets.description,
         dailyRentalPriceHalalas: assets.dailyRentalPriceHalalas,
         evaluatedValueHalalas: assets.evaluatedValueHalalas,
         studioImagesJson: assets.studioImagesJson,
         attributesJson: assets.attributesJson,
         riskCategory: assets.riskCategory,
+        createdAt: assets.createdAt,
       })
       .from(assets)
-      .where(and(...conditions))
-      .orderBy(desc(assets.updatedAt))
-      .limit(filter.limit);
+      .where(whereClause)
+      .orderBy(orderBy)
+      .offset((page - 1) * limit)
+      .limit(limit);
 
-    res.json({ items: rows, count: rows.length });
+    res.json({
+      items,
+      count: Number(total),
+      pagination: { page, limit, total: Number(total), totalPages: Math.ceil(Number(total) / limit) },
+    });
   })
 );
 

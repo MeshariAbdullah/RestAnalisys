@@ -17,6 +17,7 @@ import { requirePermission } from "../middleware/rbac.js";
 import {
   ShipmentScheduleSchema,
   ShipmentUpdateSchema,
+  PaginationSchema,
 } from "../utils/schemas.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { NotFoundError, LegalStateError } from "../utils/errors.js";
@@ -70,13 +71,21 @@ router.get(
   "/shipments",
   authenticate,
   requirePermission("operations.read"),
-  asyncHandler(async (_req, res) => {
-    const rows = await db
+  asyncHandler(async (req, res) => {
+    const { page, limit } = PaginationSchema.parse(req.query);
+    const [{ total }] = await db
+      .select({ total: sql<number>`count(*)` })
+      .from(shipments);
+    const items = await db
       .select()
       .from(shipments)
       .orderBy(desc(shipments.createdAt))
-      .limit(200);
-    res.json(rows);
+      .offset((page - 1) * limit)
+      .limit(limit);
+    res.json({
+      items,
+      pagination: { page, limit, total: Number(total), totalPages: Math.ceil(Number(total) / limit) },
+    });
   })
 );
 
@@ -184,13 +193,21 @@ router.get(
   "/alerts",
   authenticate,
   requirePermission("operations.read"),
-  asyncHandler(async (_req, res) => {
-    const rows = await db
+  asyncHandler(async (req, res) => {
+    const { page, limit } = PaginationSchema.parse(req.query);
+    const [{ total }] = await db
+      .select({ total: sql<number>`count(*)` })
+      .from(operationalAlerts);
+    const items = await db
       .select()
       .from(operationalAlerts)
       .orderBy(desc(operationalAlerts.createdAt))
-      .limit(200);
-    res.json(rows);
+      .offset((page - 1) * limit)
+      .limit(limit);
+    res.json({
+      items,
+      pagination: { page, limit, total: Number(total), totalPages: Math.ceil(Number(total) / limit) },
+    });
   })
 );
 

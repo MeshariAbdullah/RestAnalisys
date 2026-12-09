@@ -16,6 +16,7 @@ import {
 } from "../db/schema.js";
 import { authenticate, AuthedRequest } from "../middleware/auth.js";
 import { requirePermission } from "../middleware/rbac.js";
+import { PaginationSchema } from "../utils/schemas.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { NotFoundError } from "../utils/errors.js";
 import { recordAudit } from "../services/auditService.js";
@@ -132,12 +133,24 @@ router.get(
   authenticate,
   requirePermission("user.read"),
   asyncHandler(async (req, res) => {
+    const { page, limit } = PaginationSchema.parse(req.query);
     const role = (req.query.role as string | undefined) ?? undefined;
-    const query = db.select().from(users);
-    const rows = role
-      ? await query.where(eq(users.role, role as any)).limit(200)
-      : await query.limit(200);
-    res.json(rows);
+    const condition = role ? eq(users.role, role as any) : undefined;
+    const [{ total }] = await db
+      .select({ total: sql<number>`count(*)` })
+      .from(users)
+      .where(condition);
+    const items = await db
+      .select()
+      .from(users)
+      .where(condition)
+      .orderBy(desc(users.createdAt))
+      .offset((page - 1) * limit)
+      .limit(limit);
+    res.json({
+      items,
+      pagination: { page, limit, total: Number(total), totalPages: Math.ceil(Number(total) / limit) },
+    });
   })
 );
 

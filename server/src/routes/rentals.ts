@@ -40,6 +40,7 @@ import {
   RentalQuoteRequestSchema,
   RentalCreateSchema,
   RentalCancelSchema,
+  PaginationSchema,
 } from "../utils/schemas.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import {
@@ -52,10 +53,11 @@ import {
   computeRentalQuote,
   DEFAULT_PLATFORM_FEE_PCT,
 } from "../utils/money.js";
-import { computeRiskDecision, RiskFeatures } from "../services/riskEngine.js";
+import { computeRiskDecision, RiskFeatures, trustScoreToCategory } from "../services/riskEngine.js";
 import { generateLegalCommitment } from "../services/legalService.js";
 import { issueSanad } from "../services/nafithService.js";
 import { recordAudit } from "../services/auditService.js";
+import { notifyRentalEvent } from "../services/notificationService.js";
 
 const router = Router();
 
@@ -84,10 +86,11 @@ async function buildRiskFeatures(userId: number, assetValueHalalas: number): Pro
       completed: sql<number>`count(*) filter (where status in ('closed','closed_with_penalty'))`,
       disputed: sql<number>`count(*) filter (where status in ('in_dispute','enforcement'))`,
       cancelled: sql<number>`count(*) filter (where status = 'cancelled')`,
+      lateReturns: sql<number>`count(*) filter (where returned_at > (end_date::timestamp + interval '1 day') and status in ('closed','closed_with_penalty','under_inspection'))`,
     })
     .from(rentals)
     .where(eq(rentals.renterId, userId));
-  const row = stats[0] ?? { completed: 0, disputed: 0, cancelled: 0 };
+  const row = stats[0] ?? { completed: 0, disputed: 0, cancelled: 0, lateReturns: 0 };
 
   const accountAgeDays = Math.max(
     0,
@@ -99,7 +102,7 @@ async function buildRiskFeatures(userId: number, assetValueHalalas: number): Pro
     completedRentals: Number(row.completed ?? 0),
     disputedRentals: Number(row.disputed ?? 0),
     cancelledRentals: Number(row.cancelled ?? 0),
-    lateReturns: 0, // TODO: derive from return inspections vs end_date
+    lateReturns: Number(row.lateReturns ?? 0),
     nafathVerified: user.nafathVerified,
     kycVerified: user.kycStatus === "verified",
     phoneVerified: user.phoneVerified,
@@ -109,6 +112,40 @@ async function buildRiskFeatures(userId: number, assetValueHalalas: number): Pro
     userRole: user.role,
     countryIsSaudi: true,
   };
+}
+
+async function recalcTrustScore(renterId: number): Promise<void> {
+  const stats = await db
+    .select({
+      completed: sql<number>`count(*) filter (where status in ('closed','closed_with_penalty'))`,
+      disputed: sql<number>`count(*) filter (where status in ('in_dispute','enforcement'))`,
+      cancelled: sql<number>`count(*) filter (where status = 'cancelled')`,
+      lateReturns: sql<number>`count(*) filter (where returned_at > (end_date::timestamp + interval '1 day') and status in ('closed','closed_with_penalty','under_inspection'))`,
+    })
+    .from(rentals)
+    .where(eq(rentals.renterId, renterId));
+  const row = stats[0] ?? { completed: 0, disputed: 0, cancelled: 0, lateReturns: 0 };
+  const completed = Number(row.completed ?? 0);
+  const disputed = Number(row.disputed ?? 0);
+  const cancelled = Number(row.cancelled ?? 0);
+  const lateReturns = Number(row.lateReturns ?? 0);
+
+  let score = 50;
+  if (completed >= 10) score += 15;
+  else if (completed >= 3) score += 8;
+  if (disputed > 0) score -= 10 * disputed;
+  if (lateReturns > 0) score -= 5 * lateReturns;
+  if (cancelled >= 3) score -= 8;
+  score = Math.max(0, Math.min(100, score));
+
+  await db
+    .update(users)
+    .set({
+      trustScore: score,
+      riskCategory: trustScoreToCategory(score),
+      updatedAt: new Date(),
+    })
+    .where(eq(users.id, renterId));
 }
 
 // ── Quote (no side effects) ─────────────────────────────────────────────────
@@ -280,6 +317,8 @@ router.post(
       after: { rental, decision },
     });
 
+    notifyRentalEvent(rental.id, "legal_pending");
+
     res.status(201).json({
       rental,
       risk: decision,
@@ -302,12 +341,23 @@ router.get(
   authenticate,
   requirePermission("rental.read.own"),
   asyncHandler(async (req: AuthedRequest, res) => {
-    const rows = await db
+    const { page, limit } = PaginationSchema.parse(req.query);
+    const condition = eq(rentals.renterId, req.user!.userId);
+    const [{ total }] = await db
+      .select({ total: sql<number>`count(*)` })
+      .from(rentals)
+      .where(condition);
+    const items = await db
       .select()
       .from(rentals)
-      .where(eq(rentals.renterId, req.user!.userId))
-      .orderBy(desc(rentals.createdAt));
-    res.json(rows);
+      .where(condition)
+      .orderBy(desc(rentals.createdAt))
+      .offset((page - 1) * limit)
+      .limit(limit);
+    res.json({
+      items,
+      pagination: { page, limit, total: Number(total), totalPages: Math.ceil(Number(total) / limit) },
+    });
   })
 );
 
@@ -316,13 +366,21 @@ router.get(
   "/",
   authenticate,
   requirePermission("rental.read.any"),
-  asyncHandler(async (_req, res) => {
-    const rows = await db
+  asyncHandler(async (req, res) => {
+    const { page, limit } = PaginationSchema.parse(req.query);
+    const [{ total }] = await db
+      .select({ total: sql<number>`count(*)` })
+      .from(rentals);
+    const items = await db
       .select()
       .from(rentals)
       .orderBy(desc(rentals.createdAt))
-      .limit(200);
-    res.json(rows);
+      .offset((page - 1) * limit)
+      .limit(limit);
+    res.json({
+      items,
+      pagination: { page, limit, total: Number(total), totalPages: Math.ceil(Number(total) / limit) },
+    });
   })
 );
 
@@ -516,6 +574,8 @@ router.post(
         entityId: id,
         after: updated,
       });
+      await recalcTrustScore(rental.renterId);
+      notifyRentalEvent(id, "rental_closed", { outcome: "clean" });
       return res.json(updated);
     }
 
@@ -547,6 +607,8 @@ router.post(
         entityId: id,
         after: { updated, penaltyHalalas },
       });
+      await recalcTrustScore(rental.renterId);
+      notifyRentalEvent(id, "rental_closed", { outcome: "penalty" });
       return res.json(updated);
     }
 
@@ -582,6 +644,8 @@ router.post(
       after: { updated, outcome },
     });
 
+    await recalcTrustScore(rental.renterId);
+    notifyRentalEvent(id, "rental_closed", { outcome });
     res.json(updated);
   })
 );

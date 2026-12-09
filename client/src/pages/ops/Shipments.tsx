@@ -53,7 +53,7 @@ export default function Shipments() {
 
       {isLoading ? (
         <p className="text-neutral-500">Loading…</p>
-      ) : !data || data.length === 0 ? (
+      ) : !data || data.items.length === 0 ? (
         <Card>
           <CardContent className="p-12 text-center text-neutral-500">
             <Truck className="w-12 h-12 mx-auto mb-3 text-neutral-300" />
@@ -62,7 +62,7 @@ export default function Shipments() {
         </Card>
       ) : (
         <div className="space-y-3">
-          {data.map((s: Shipment) => (
+          {data.items.map((s: Shipment) => (
             <Card key={s.id}>
               <CardContent className="p-5">
                 <div className="flex items-center gap-4">
