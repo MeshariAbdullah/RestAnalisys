@@ -19,8 +19,13 @@ import {
   Diamond,
   Wallet,
   FileSignature,
+  Bell,
+  ScrollText,
+  Clock,
 } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
 import type { Role, User } from "@/lib/api";
+import { notificationsApi } from "@/lib/api";
 import { clearSession, getCurrentUser } from "@/lib/auth";
 
 interface NavItem {
@@ -56,6 +61,11 @@ const NAV: NavItem[] = [
   { href: "/admin/disputes", label: "Disputes", icon: Gavel, roles: ["admin", "super_admin"] },
   { href: "/admin/sanad", label: "Sanad Tracking", icon: FileSignature, roles: ["admin", "super_admin"] },
   { href: "/admin/finance", label: "Financial Overview", icon: Receipt, roles: ["admin", "super_admin"] },
+  { href: "/admin/audit-logs", label: "Audit Logs", icon: ScrollText, roles: ["admin", "super_admin"] },
+  { href: "/admin/overdue", label: "Overdue Rentals", icon: Clock, roles: ["admin", "super_admin"] },
+
+  // Shared
+  { href: "/notifications", label: "Notifications", icon: Bell, roles: ["renter", "owner", "inspector", "operations", "admin", "super_admin"] },
 ];
 
 function roleLabel(role: Role): string {
@@ -75,6 +85,13 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   const user: User | null = getCurrentUser();
 
   const items = user ? NAV.filter((n) => n.roles.includes(user.role)) : [];
+
+  const { data: notifCount } = useQuery({
+    queryKey: ["notification-count"],
+    queryFn: () => notificationsApi.unreadCount(),
+    refetchInterval: 30_000,
+    enabled: !!user,
+  });
 
   function handleLogout() {
     clearSession();
@@ -124,6 +141,11 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                 >
                   <Icon className="w-5 h-5 shrink-0" />
                   {sidebarOpen && <span>{item.label}</span>}
+                  {item.href === "/notifications" && (notifCount?.count ?? 0) > 0 && (
+                    <span className="ml-auto bg-red-500 text-white text-[10px] font-bold rounded-full w-5 h-5 flex items-center justify-center">
+                      {notifCount!.count > 99 ? "99+" : notifCount!.count}
+                    </span>
+                  )}
                 </a>
               </Link>
             );

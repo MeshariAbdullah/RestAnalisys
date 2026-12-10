@@ -29,6 +29,7 @@ import {
   shipments,
   operationalAlerts,
   inventoryMovements,
+  notifications,
 } from "./schema.js";
 import { sarToHalalas, computeRentalQuote, computeOwnerPayout } from "../utils/money.js";
 import { generateLegalCommitment } from "../services/legalService.js";
@@ -559,6 +560,55 @@ async function seed() {
       toLocation: "renter",
       movedByUserId: ops.id,
       reason: "delivered_to_renter",
+    },
+  ]);
+
+  await db.insert(notifications).values([
+    {
+      userId: renter.id,
+      type: "rental_created",
+      title: "Rental request created",
+      body: `Your rental ${closedRental.reference} for "${asset1.title}" was successfully created.`,
+      entityType: "rental",
+      entityId: closedRental.id,
+      isRead: true,
+      readAt: new Date(),
+    },
+    {
+      userId: renter.id,
+      type: "rental_closed",
+      title: "Rental completed",
+      body: `Your rental ${closedRental.reference} has been closed successfully. Thank you!`,
+      entityType: "rental",
+      entityId: closedRental.id,
+      isRead: true,
+      readAt: new Date(),
+    },
+    {
+      userId: renter.id,
+      type: "rental_delivered",
+      title: "Item delivered",
+      body: `Your rental ${activeRental.reference} has been delivered. Enjoy!`,
+      entityType: "rental",
+      entityId: activeRental.id,
+    },
+    {
+      userId: owner.id,
+      type: "asset_rented",
+      title: "Your asset has a rental request",
+      body: `"${asset2.title}" has a new rental request (${activeRental.reference}).`,
+      entityType: "rental",
+      entityId: activeRental.id,
+    },
+    {
+      userId: owner.id,
+      type: "rental_closed",
+      title: "Rental completed",
+      body: `Rental ${closedRental.reference} for your asset has been completed. Payout will follow.`,
+      entityType: "rental",
+      entityId: closedRental.id,
+      isRead: true,
+      readAt: new Date(),
     },
   ]);
 

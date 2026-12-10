@@ -3,7 +3,7 @@
  */
 
 import { Router } from "express";
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, lte, sql } from "drizzle-orm";
 import { db } from "../db/index.js";
 import {
   users,
@@ -13,6 +13,8 @@ import {
   disputes,
   sanadRecords,
   riskScores,
+  auditLogs,
+  operationalAlerts,
 } from "../db/schema.js";
 import { authenticate, AuthedRequest } from "../middleware/auth.js";
 import { requirePermission } from "../middleware/rbac.js";
@@ -218,6 +220,120 @@ router.get(
       .orderBy(desc(riskScores.createdAt))
       .limit(100);
     res.json(rows);
+  })
+);
+
+// ── Audit log viewer ──────────────────────────────────────────────────────
+router.get(
+  "/audit-logs",
+  authenticate,
+  requirePermission("system.audit"),
+  asyncHandler(async (req, res) => {
+    const limit = Math.min(Number(req.query.limit) || 50, 200);
+    const page = Math.max(Number(req.query.page) || 1, 1);
+    const offset = (page - 1) * limit;
+    const entityType = req.query.entityType as string | undefined;
+    const action = req.query.action as string | undefined;
+
+    const conditions = [];
+    if (entityType) conditions.push(eq(auditLogs.entityType, entityType));
+    if (action) conditions.push(sql`${auditLogs.action} ilike ${'%' + action + '%'}`);
+
+    const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+
+    const [countResult] = await db
+      .select({ count: sql<number>`count(*)` })
+      .from(auditLogs)
+      .where(whereClause);
+
+    const rows = await db
+      .select()
+      .from(auditLogs)
+      .where(whereClause)
+      .orderBy(desc(auditLogs.createdAt))
+      .limit(limit)
+      .offset(offset);
+
+    res.json({
+      items: rows,
+      total: Number(countResult?.count ?? 0),
+      page,
+      limit,
+    });
+  })
+);
+
+// ── Overdue rentals ───────────────────────────────────────────────────────
+router.get(
+  "/overdue-rentals",
+  authenticate,
+  requirePermission("rental.read.any"),
+  asyncHandler(async (_req, res) => {
+    const today = new Date().toISOString().slice(0, 10);
+    const rows = await db
+      .select({
+        id: rentals.id,
+        reference: rentals.reference,
+        renterId: rentals.renterId,
+        assetId: rentals.assetId,
+        endDate: rentals.endDate,
+        status: rentals.status,
+        daysOverdue: sql<number>`(current_date - end_date::date)`,
+      })
+      .from(rentals)
+      .where(
+        and(
+          eq(rentals.status, "active"),
+          lte(rentals.endDate, today)
+        )
+      )
+      .orderBy(rentals.endDate)
+      .limit(100);
+    res.json(rows);
+  })
+);
+
+// ── Flag overdue rentals (creates alerts for any overdue active rentals) ──
+router.post(
+  "/overdue-rentals/flag",
+  authenticate,
+  requirePermission("operations.update"),
+  asyncHandler(async (req: AuthedRequest, res) => {
+    const today = new Date().toISOString().slice(0, 10);
+    const overdueRentals = await db
+      .select()
+      .from(rentals)
+      .where(
+        and(
+          eq(rentals.status, "active"),
+          lte(rentals.endDate, today)
+        )
+      );
+
+    let created = 0;
+    for (const rental of overdueRentals) {
+      const daysOverdue = Math.floor(
+        (Date.now() - new Date(rental.endDate + "T00:00:00Z").getTime()) / (1000 * 60 * 60 * 24)
+      );
+      await db.insert(operationalAlerts).values({
+        type: "late_return",
+        severity: daysOverdue >= 7 ? "critical" : daysOverdue >= 3 ? "high" : "medium",
+        subjectType: "rental",
+        subjectId: rental.id,
+        message: `Rental ${rental.reference} is ${daysOverdue} day(s) overdue. Renter ID: ${rental.renterId}.`,
+        payloadJson: { rentalId: rental.id, renterId: rental.renterId, daysOverdue },
+      });
+      created++;
+    }
+
+    await recordAudit({
+      req,
+      action: "admin.flag_overdue_rentals",
+      entityType: "system",
+      after: { count: created },
+    });
+
+    res.json({ flagged: created });
   })
 );
 
