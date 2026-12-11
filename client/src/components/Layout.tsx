@@ -19,9 +19,13 @@ import {
   Diamond,
   Wallet,
   FileSignature,
+  Bell,
+  UserCircle,
 } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
 import type { Role, User } from "@/lib/api";
-import { clearSession, getCurrentUser } from "@/lib/auth";
+import { notificationsApi } from "@/lib/api";
+import { clearSession, getCurrentUser, isAuthenticated } from "@/lib/auth";
 
 interface NavItem {
   href: string;
@@ -70,9 +74,17 @@ function roleLabel(role: Role): string {
 }
 
 export default function Layout({ children }: { children: React.ReactNode }) {
-  const [location] = useLocation();
+  const [location, setLocation] = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const user: User | null = getCurrentUser();
+  const authed = isAuthenticated();
+
+  const { data: notifCount } = useQuery({
+    queryKey: ["notification-count"],
+    queryFn: () => notificationsApi.unreadCount(),
+    enabled: authed,
+    refetchInterval: 30_000,
+  });
 
   const items = user ? NAV.filter((n) => n.roles.includes(user.role)) : [];
 
@@ -130,34 +142,71 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           })}
         </nav>
 
-        <div className="p-3 border-t border-neutral-800">
+        <div className="p-3 border-t border-neutral-800 space-y-2">
           {sidebarOpen ? (
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 bg-amber-500 rounded-full flex items-center justify-center shrink-0">
-                <Shield className="w-4 h-4 text-neutral-950" />
+            <>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => setLocation("/notifications")}
+                  className="relative p-1.5 rounded hover:bg-neutral-800 transition-colors text-neutral-400 hover:text-white"
+                  title="Notifications"
+                >
+                  <Bell className="w-4 h-4" />
+                  {(notifCount?.unread ?? 0) > 0 && (
+                    <span className="absolute -top-0.5 -right-0.5 w-4 h-4 bg-amber-500 rounded-full text-[10px] font-bold text-neutral-950 flex items-center justify-center">
+                      {notifCount!.unread > 9 ? "9+" : notifCount!.unread}
+                    </span>
+                  )}
+                </button>
+                <button
+                  onClick={() => setLocation("/profile")}
+                  className="p-1.5 rounded hover:bg-neutral-800 transition-colors text-neutral-400 hover:text-white"
+                  title="Profile"
+                >
+                  <UserCircle className="w-4 h-4" />
+                </button>
               </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium truncate">{user?.fullName ?? "Guest"}</p>
-                <p className="text-[11px] text-neutral-400 truncate">
-                  {user ? roleLabel(user.role) : ""}
-                </p>
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 bg-amber-500 rounded-full flex items-center justify-center shrink-0">
+                  <Shield className="w-4 h-4 text-neutral-950" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium truncate">{user?.fullName ?? "Guest"}</p>
+                  <p className="text-[11px] text-neutral-400 truncate">
+                    {user ? roleLabel(user.role) : ""}
+                  </p>
+                </div>
+                <button
+                  onClick={handleLogout}
+                  className="p-1.5 rounded hover:bg-neutral-800 transition-colors text-neutral-400 hover:text-white"
+                  title="Logout"
+                >
+                  <LogOut className="w-4 h-4" />
+                </button>
               </div>
+            </>
+          ) : (
+            <div className="space-y-1">
+              <button
+                onClick={() => setLocation("/notifications")}
+                className="relative w-full flex justify-center p-2 rounded hover:bg-neutral-800 transition-colors text-neutral-400"
+                title="Notifications"
+              >
+                <Bell className="w-4 h-4" />
+                {(notifCount?.unread ?? 0) > 0 && (
+                  <span className="absolute top-0.5 right-2 w-3.5 h-3.5 bg-amber-500 rounded-full text-[9px] font-bold text-neutral-950 flex items-center justify-center">
+                    {notifCount!.unread > 9 ? "+" : notifCount!.unread}
+                  </span>
+                )}
+              </button>
               <button
                 onClick={handleLogout}
-                className="p-1.5 rounded hover:bg-neutral-800 transition-colors text-neutral-400 hover:text-white"
+                className="w-full flex justify-center p-2 rounded hover:bg-neutral-800 transition-colors text-neutral-400"
                 title="Logout"
               >
                 <LogOut className="w-4 h-4" />
               </button>
             </div>
-          ) : (
-            <button
-              onClick={handleLogout}
-              className="w-full flex justify-center p-2 rounded hover:bg-neutral-800 transition-colors text-neutral-400"
-              title="Logout"
-            >
-              <LogOut className="w-4 h-4" />
-            </button>
           )}
         </div>
       </aside>

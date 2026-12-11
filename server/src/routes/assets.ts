@@ -11,7 +11,7 @@
  */
 
 import { Router } from "express";
-import { and, asc, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, ilike, inArray, lte, or, sql } from "drizzle-orm";
 import { db } from "../db/index.js";
 import { assets, inspections, users, inventoryMovements } from "../db/schema.js";
 import { authenticate, AuthedRequest } from "../middleware/auth.js";
@@ -24,6 +24,7 @@ import {
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { ForbiddenError, NotFoundError, LegalStateError } from "../utils/errors.js";
 import { recordAudit } from "../services/auditService.js";
+import { notify } from "../services/notificationService.js";
 
 const router = Router();
 
@@ -256,6 +257,17 @@ router.post(
       after: updated,
     });
 
+    await notify({
+      userId: asset.ownerId,
+      type: approved ? "asset_approved" : "asset_rejected",
+      title: approved ? "Asset Approved" : "Asset Rejected",
+      message: approved
+        ? `Your asset "${asset.title}" has been approved. Please ship it to our warehouse.`
+        : `Your asset "${asset.title}" was rejected. Reason: ${rejectionReason ?? "No reason provided"}.`,
+      entityType: "asset",
+      entityId: assetId,
+    });
+
     res.json(updated);
   })
 );
@@ -314,6 +326,16 @@ router.get(
 
     if (filter.category) conditions.push(eq(assets.category, filter.category));
     if (filter.brand) conditions.push(eq(assets.brand, filter.brand));
+    if (filter.q) {
+      const pattern = `%${filter.q}%`;
+      conditions.push(
+        or(
+          ilike(assets.title, pattern),
+          ilike(assets.brand, pattern),
+          ilike(assets.model, pattern)
+        )!
+      );
+    }
     if (filter.minDaily)
       conditions.push(gte(assets.dailyRentalPriceHalalas, filter.minDaily));
     if (filter.maxDaily)
@@ -395,6 +417,15 @@ router.post(
       entityType: "asset",
       entityId: id,
       after: updated,
+    });
+
+    await notify({
+      userId: asset.ownerId,
+      type: "asset_listed",
+      title: "Asset Listed",
+      message: `Your asset "${asset.title}" is now live on the catalog and available for rental.`,
+      entityType: "asset",
+      entityId: id,
     });
 
     res.json(updated);
