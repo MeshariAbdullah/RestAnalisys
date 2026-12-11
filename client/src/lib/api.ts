@@ -408,6 +408,7 @@ export const rentalsApi = {
       body: JSON.stringify(data),
     }),
   mine: () => request<Rental[]>("/rentals/mine"),
+  ownerMine: () => request<Rental[]>("/rentals/owner-mine"),
   list: () => request<Rental[]>("/rentals"),
   get: (id: number) =>
     request<{

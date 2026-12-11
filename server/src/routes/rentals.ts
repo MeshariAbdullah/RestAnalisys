@@ -322,6 +322,20 @@ router.get(
   })
 );
 
+// ── Owner: list rentals on own assets ──────────────────────────────────────
+router.get(
+  "/owner-mine",
+  authenticate,
+  asyncHandler(async (req: AuthedRequest, res) => {
+    const rows = await db
+      .select()
+      .from(rentals)
+      .where(eq(rentals.ownerId, req.user!.userId))
+      .orderBy(desc(rentals.createdAt));
+    res.json(rows);
+  })
+);
+
 // ── Admin/Ops: list all rentals ─────────────────────────────────────────────
 router.get(
   "/",
