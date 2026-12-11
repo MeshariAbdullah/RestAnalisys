@@ -104,6 +104,32 @@ router.get(
   })
 );
 
+// ── All payments (for financial overview) ──────────────────────────────────
+router.get(
+  "/payments",
+  authenticate,
+  requirePermission("finance.read"),
+  asyncHandler(async (_req, res) => {
+    const rows = await db
+      .select({
+        id: payments.id,
+        rentalId: payments.rentalId,
+        userId: payments.userId,
+        type: payments.type,
+        status: payments.status,
+        amountHalalas: payments.amountHalalas,
+        gateway: payments.gateway,
+        invoiceNumber: payments.invoiceNumber,
+        capturedAt: payments.capturedAt,
+        createdAt: payments.createdAt,
+      })
+      .from(payments)
+      .orderBy(desc(payments.createdAt))
+      .limit(200);
+    res.json(rows);
+  })
+);
+
 // ── Risk monitoring: users with low trust scores ───────────────────────────
 router.get(
   "/risk/low-trust",

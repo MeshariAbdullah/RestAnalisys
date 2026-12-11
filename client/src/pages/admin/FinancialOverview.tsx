@@ -1,10 +1,13 @@
-import React from "react";
+import React, { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Receipt, TrendingUp } from "lucide-react";
-import { Card, CardContent } from "@/components/ui/card";
+import { Receipt, TrendingUp, CreditCard } from "lucide-react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
 import { adminApi, formatSar } from "@/lib/api";
 
 export default function FinancialOverview() {
+  const [paymentFilter, setPaymentFilter] = useState<string>("all");
+
   const kpisQuery = useQuery({
     queryKey: ["admin-kpis"],
     queryFn: () => adminApi.kpis(),
@@ -15,8 +18,17 @@ export default function FinancialOverview() {
     queryFn: () => adminApi.revenueTrend(),
   });
 
+  const paymentsQuery = useQuery({
+    queryKey: ["admin-payments"],
+    queryFn: () => adminApi.payments(),
+  });
+
   const kpis = kpisQuery.data;
   const trend = trendQuery.data ?? [];
+  const allPayments = paymentsQuery.data ?? [];
+  const filteredPayments = paymentFilter === "all"
+    ? allPayments
+    : allPayments.filter((p) => p.status === paymentFilter);
   const maxTotal = Math.max(
     ...trend.map((t) => Number(t.total_halalas ?? 0)),
     1
@@ -97,6 +109,81 @@ export default function FinancialOverview() {
                   </div>
                 );
               })}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+      {/* Payments table */}
+      <Card className="mt-8">
+        <CardHeader>
+          <div className="flex items-center justify-between">
+            <CardTitle className="text-lg flex items-center gap-2">
+              <CreditCard className="w-5 h-5 text-amber-500" />
+              All payments
+            </CardTitle>
+            <div className="flex gap-2">
+              {["all", "captured", "pending", "refunded"].map((f) => (
+                <button
+                  key={f}
+                  onClick={() => setPaymentFilter(f)}
+                  className={`px-3 py-1 text-xs rounded-full border ${
+                    paymentFilter === f
+                      ? "bg-neutral-900 text-white border-neutral-900"
+                      : "text-neutral-600 border-neutral-300 hover:bg-neutral-100"
+                  }`}
+                >
+                  {f === "all" ? "All" : f.charAt(0).toUpperCase() + f.slice(1)}
+                </button>
+              ))}
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent>
+          {paymentsQuery.isLoading ? (
+            <p className="text-neutral-500 text-sm">Loading…</p>
+          ) : filteredPayments.length === 0 ? (
+            <p className="text-neutral-400 text-sm text-center py-8">No payments found.</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="text-left text-neutral-500 border-b">
+                    <th className="pb-2 font-medium">ID</th>
+                    <th className="pb-2 font-medium">Type</th>
+                    <th className="pb-2 font-medium">Status</th>
+                    <th className="pb-2 font-medium text-right">Amount</th>
+                    <th className="pb-2 font-medium">Gateway</th>
+                    <th className="pb-2 font-medium">Invoice</th>
+                    <th className="pb-2 font-medium">Date</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredPayments.slice(0, 50).map((p) => (
+                    <tr key={p.id} className="border-b last:border-0 hover:bg-neutral-50">
+                      <td className="py-2 font-mono text-xs text-neutral-500">#{p.id}</td>
+                      <td className="py-2">{p.type.replace(/_/g, " ")}</td>
+                      <td className="py-2">
+                        <Badge className={`border-0 text-[10px] ${
+                          p.status === "captured" ? "bg-green-100 text-green-700" :
+                          p.status === "refunded" ? "bg-blue-100 text-blue-700" :
+                          "bg-amber-100 text-amber-700"
+                        }`}>
+                          {p.status}
+                        </Badge>
+                      </td>
+                      <td className="py-2 text-right font-semibold">{formatSar(p.amountHalalas)}</td>
+                      <td className="py-2 text-neutral-500">{p.gateway}</td>
+                      <td className="py-2 font-mono text-xs">{p.invoiceNumber ?? "—"}</td>
+                      <td className="py-2 text-neutral-500 text-xs">{new Date(p.createdAt).toLocaleDateString()}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {filteredPayments.length > 50 && (
+                <p className="text-xs text-neutral-400 text-center mt-3">
+                  Showing 50 of {filteredPayments.length} payments.
+                </p>
+              )}
             </div>
           )}
         </CardContent>

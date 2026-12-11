@@ -370,6 +370,10 @@ export const inspectionsApi = {
     }),
   forAsset: (assetId: number) =>
     request<Inspection[]>(`/inspections/asset/${assetId}`),
+  returnQueue: () =>
+    request<Array<{ rental: Rental; assetTitle: string; assetBrand: string }>>(
+      "/inspections/return-queue"
+    ),
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -593,6 +597,19 @@ export const adminApi = {
     }),
   recentRiskDecisions: () =>
     request<Array<Record<string, unknown>>>("/admin/risk/recent"),
+  payments: () =>
+    request<Array<{
+      id: number;
+      rentalId: number | null;
+      userId: number;
+      type: string;
+      status: string;
+      amountHalalas: number;
+      gateway: string;
+      invoiceNumber: string | null;
+      capturedAt: string | null;
+      createdAt: string;
+    }>>("/admin/payments"),
 };
 
 // ─────────────────────────────────────────────────────────────────────────────

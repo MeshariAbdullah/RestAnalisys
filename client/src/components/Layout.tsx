@@ -212,7 +212,25 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         </div>
       </aside>
 
-      <main className="flex-1 overflow-auto">{children}</main>
+      <main className="flex-1 overflow-auto">
+        {user && !user.nafathVerified && (
+          <div className="bg-amber-50 border-b border-amber-200 px-6 py-3 flex items-center justify-between">
+            <div className="flex items-center gap-2 text-sm text-amber-800">
+              <Shield className="w-4 h-4" />
+              <span>
+                Complete Nafath verification to unlock rentals and full platform access.
+              </span>
+            </div>
+            <button
+              onClick={() => setLocation("/profile")}
+              className="text-sm font-medium text-amber-700 hover:text-amber-900 underline underline-offset-2"
+            >
+              Verify now
+            </button>
+          </div>
+        )}
+        {children}
+      </main>
     </div>
   );
 }

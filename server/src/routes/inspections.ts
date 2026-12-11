@@ -154,6 +154,26 @@ router.post(
   })
 );
 
+// ── Rentals awaiting return inspection ─────────────────────────────────────
+router.get(
+  "/return-queue",
+  authenticate,
+  requirePermission("inspection.create"),
+  asyncHandler(async (_req, res) => {
+    const rows = await db
+      .select({
+        rental: rentals,
+        assetTitle: assets.title,
+        assetBrand: assets.brand,
+      })
+      .from(rentals)
+      .innerJoin(assets, eq(assets.id, rentals.assetId))
+      .where(eq(rentals.status, "under_inspection"))
+      .orderBy(desc(rentals.updatedAt));
+    res.json(rows);
+  })
+);
+
 // ── View an inspection by id ────────────────────────────────────────────────
 router.get(
   "/:id",
