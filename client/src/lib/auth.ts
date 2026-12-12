@@ -19,6 +19,11 @@ export function clearSession(): void {
   localStorage.removeItem(USER_KEY);
 }
 
+export function forceLogout(): void {
+  clearSession();
+  window.dispatchEvent(new CustomEvent("auth:logout"));
+}
+
 export function getCurrentUser(): User | null {
   const raw = localStorage.getItem(USER_KEY);
   if (!raw) return null;
