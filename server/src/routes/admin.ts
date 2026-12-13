@@ -13,6 +13,7 @@ import {
   disputes,
   sanadRecords,
   riskScores,
+  auditLogs,
 } from "../db/schema.js";
 import { authenticate, AuthedRequest } from "../middleware/auth.js";
 import { requirePermission } from "../middleware/rbac.js";
@@ -203,6 +204,47 @@ router.post(
       after: { email, role },
     });
     res.status(201).json(user);
+  })
+);
+
+// ── Audit logs (paginated with filters) ───────────────────────────────────
+router.get(
+  "/audit-logs",
+  authenticate,
+  requirePermission("system.audit"),
+  asyncHandler(async (req, res) => {
+    const entityType = req.query.entityType as string | undefined;
+    const action = req.query.action as string | undefined;
+    const actorId = req.query.actorId ? Number(req.query.actorId) : undefined;
+    const limit = Math.min(Number(req.query.limit) || 50, 200);
+    const offset = Number(req.query.offset) || 0;
+
+    const conditions = [];
+    if (entityType) conditions.push(eq(auditLogs.entityType, entityType));
+    if (action) conditions.push(sql`${auditLogs.action} ilike ${'%' + action + '%'}`);
+    if (actorId) conditions.push(eq(auditLogs.actorUserId, actorId));
+
+    const where = conditions.length > 0 ? and(...conditions) : undefined;
+
+    const [totalRow] = await db
+      .select({ count: sql<number>`count(*)` })
+      .from(auditLogs)
+      .where(where);
+
+    const logs = await db
+      .select()
+      .from(auditLogs)
+      .where(where)
+      .orderBy(desc(auditLogs.createdAt))
+      .limit(limit)
+      .offset(offset);
+
+    res.json({
+      logs,
+      total: Number(totalRow?.count ?? 0),
+      limit,
+      offset,
+    });
   })
 );
 

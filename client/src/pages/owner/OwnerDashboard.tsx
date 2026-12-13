@@ -1,7 +1,7 @@
 import React from "react";
 import { Link } from "wouter";
 import { useQuery } from "@tanstack/react-query";
-import { Diamond, Plus, TrendingUp, Package, Wallet } from "lucide-react";
+import { Diamond, Plus, TrendingUp, Package, Wallet, Activity } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -23,6 +23,11 @@ export default function OwnerDashboard() {
   const payoutsQuery = useQuery({
     queryKey: ["my-payouts"],
     queryFn: () => paymentsApi.myPayouts(),
+  });
+
+  const activityQuery = useQuery({
+    queryKey: ["owner-activity"],
+    queryFn: () => assetsApi.activity(),
   });
 
   const assets = assetsQuery.data ?? [];
@@ -160,6 +165,74 @@ export default function OwnerDashboard() {
           ))}
         </div>
       )}
+
+      <h2 className="text-xl font-bold mt-10 mb-4 flex items-center gap-2">
+        <Activity className="w-5 h-5" />
+        Recent activity
+      </h2>
+      {activityQuery.isLoading ? (
+        <p className="text-neutral-500">Loading…</p>
+      ) : (activityQuery.data?.activities ?? []).length === 0 ? (
+        <Card>
+          <CardContent className="p-8 text-center text-neutral-500">
+            No activity yet.
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="space-y-2">
+          {(activityQuery.data?.activities ?? []).map((item) => (
+            <Card key={item.id}>
+              <CardContent className="p-4 flex items-center gap-4">
+                <div className="flex-1 min-w-0">
+                  <p className="font-medium text-sm">
+                    {humanizeAction(item.action)}
+                  </p>
+                  <p className="text-xs text-neutral-500 mt-0.5">
+                    {relativeTime(item.createdAt)}
+                  </p>
+                </div>
+                <Badge className="bg-neutral-100 text-neutral-600 border-0 shrink-0">
+                  {item.entityType}
+                </Badge>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
     </div>
   );
+}
+
+function humanizeAction(action: string): string {
+  const map: Record<string, string> = {
+    "asset.submit": "Asset submitted",
+    "asset.approve": "Asset approved",
+    "asset.reject": "Asset rejected",
+    "asset.withdraw": "Asset withdrawn",
+    "asset.publish": "Asset published to catalog",
+    "asset.received_at_warehouse": "Asset received at warehouse",
+    "asset.owner_approved_valuation": "Valuation approved by owner",
+    "asset.owner_rejected_valuation": "Valuation rejected by owner",
+    "rental.create": "Rental created",
+    "rental.fulfill": "Rental dispatched",
+    "rental.delivered": "Rental delivered",
+    "rental.returned": "Rental returned",
+    "rental.close_clean": "Rental closed (clean)",
+    "rental.close_penalty": "Rental closed with penalty",
+    "rental.close_enforcement": "Rental sent to enforcement",
+    "rental.cancel": "Rental cancelled",
+  };
+  return map[action] ?? action.replace(/[._]/g, " ").replace(/^\w/, (c) => c.toUpperCase());
+}
+
+function relativeTime(iso: string): string {
+  const diff = Date.now() - new Date(iso).getTime();
+  const mins = Math.floor(diff / 60000);
+  if (mins < 1) return "just now";
+  if (mins < 60) return `${mins}m ago`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs}h ago`;
+  const days = Math.floor(hrs / 24);
+  if (days < 30) return `${days}d ago`;
+  return new Date(iso).toLocaleDateString();
 }

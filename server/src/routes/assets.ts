@@ -13,7 +13,7 @@
 import { Router } from "express";
 import { and, asc, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { db } from "../db/index.js";
-import { assets, inspections, users, inventoryMovements } from "../db/schema.js";
+import { assets, inspections, users, inventoryMovements, auditLogs } from "../db/schema.js";
 import { authenticate, AuthedRequest } from "../middleware/auth.js";
 import { requirePermission } from "../middleware/rbac.js";
 import {
@@ -398,6 +398,48 @@ router.post(
     });
 
     res.json(updated);
+  })
+);
+
+// ── Owner: activity feed for my assets ─────────────────────────────────────
+router.get(
+  "/activity",
+  authenticate,
+  requirePermission("asset.read.own"),
+  asyncHandler(async (req: AuthedRequest, res) => {
+    const ownerId = req.user!.userId;
+
+    const ownerAssets = await db
+      .select({ id: assets.id })
+      .from(assets)
+      .where(eq(assets.ownerId, ownerId));
+
+    if (ownerAssets.length === 0) {
+      return res.json({ activities: [] });
+    }
+
+    const assetIds = ownerAssets.map((a) => a.id);
+
+    const logs = await db
+      .select({
+        id: auditLogs.id,
+        action: auditLogs.action,
+        entityType: auditLogs.entityType,
+        entityId: auditLogs.entityId,
+        afterJson: auditLogs.afterJson,
+        createdAt: auditLogs.createdAt,
+      })
+      .from(auditLogs)
+      .where(
+        and(
+          inArray(auditLogs.entityType, ["asset", "rental", "inspection", "payment", "payout"]),
+          inArray(auditLogs.entityId, assetIds)
+        )
+      )
+      .orderBy(desc(auditLogs.createdAt))
+      .limit(50);
+
+    res.json({ activities: logs });
   })
 );
 

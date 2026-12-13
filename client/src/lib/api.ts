@@ -310,6 +310,8 @@ export const assetsApi = {
   get: (id: number) => request<Asset>(`/assets/${id}`),
   withdraw: (id: number) =>
     request<Asset>(`/assets/${id}/withdraw`, { method: "POST" }),
+  activity: () =>
+    request<{ activities: Array<{ id: number; action: string; entityType: string; entityId: number | null; afterJson: unknown; createdAt: string }> }>("/assets/activity"),
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -578,6 +580,15 @@ export const adminApi = {
     }),
   recentRiskDecisions: () =>
     request<Array<Record<string, unknown>>>("/admin/risk/recent"),
+  auditLogs: (params?: { entityType?: string; action?: string; actorId?: number; limit?: number; offset?: number }) => {
+    const qs = new URLSearchParams();
+    if (params?.entityType) qs.set("entityType", params.entityType);
+    if (params?.action) qs.set("action", params.action);
+    if (params?.actorId) qs.set("actorId", String(params.actorId));
+    if (params?.limit) qs.set("limit", String(params.limit));
+    if (params?.offset) qs.set("offset", String(params.offset));
+    return request<{ logs: Array<{ id: number; actorUserId: number | null; actorRole: string | null; action: string; entityType: string; entityId: number | null; beforeJson: unknown; afterJson: unknown; ip: string | null; createdAt: string }>; total: number; limit: number; offset: number }>(`/admin/audit-logs?${qs}`);
+  },
 };
 
 export const healthApi = {

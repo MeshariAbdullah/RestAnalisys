@@ -9,14 +9,20 @@ import {
   FileSignature,
   AlertOctagon,
   TrendingUp,
+  ClipboardList,
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
-import { adminApi, formatSar } from "@/lib/api";
+import { adminApi, formatSar, halalasToSar } from "@/lib/api";
 
 export default function AdminDashboard() {
   const { data, isLoading } = useQuery({
     queryKey: ["admin-kpis"],
     queryFn: () => adminApi.kpis(),
+  });
+
+  const { data: trend } = useQuery({
+    queryKey: ["admin-revenue-trend"],
+    queryFn: () => adminApi.revenueTrend(),
   });
 
   return (
@@ -80,7 +86,9 @@ export default function AdminDashboard() {
         </Card>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      {trend && trend.length > 0 && <RevenueChart data={trend} />}
+
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         <Link href="/admin/disputes">
           <a>
             <Card className="hover:shadow-md transition-shadow cursor-pointer">
@@ -122,8 +130,60 @@ export default function AdminDashboard() {
             </Card>
           </a>
         </Link>
+        <Link href="/admin/audit-logs">
+          <a>
+            <Card className="hover:shadow-md transition-shadow cursor-pointer">
+              <CardContent className="p-6">
+                <ClipboardList className="w-8 h-8 text-indigo-500 mb-3" />
+                <p className="text-sm text-neutral-500">Audit logs</p>
+                <p className="text-2xl font-bold text-indigo-600">View →</p>
+              </CardContent>
+            </Card>
+          </a>
+        </Link>
       </div>
     </div>
+  );
+}
+
+function RevenueChart({
+  data,
+}: {
+  data: Array<{ day: string; total_halalas: string; fee_halalas: string; rentals: string }>;
+}) {
+  const maxVal = Math.max(...data.map((d) => Number(d.total_halalas)), 1);
+
+  return (
+    <Card className="mb-8">
+      <CardContent className="p-6">
+        <h2 className="text-lg font-semibold mb-1">Revenue trend (30 days)</h2>
+        <p className="text-sm text-neutral-500 mb-4">Daily gross rental revenue</p>
+        <div className="flex items-end gap-1 h-40">
+          {data.map((d) => {
+            const val = Number(d.total_halalas);
+            const pct = (val / maxVal) * 100;
+            return (
+              <div
+                key={d.day}
+                className="flex-1 flex flex-col items-center justify-end group relative"
+              >
+                <div
+                  className="w-full bg-amber-500 rounded-t hover:bg-amber-600 transition-colors min-h-[2px]"
+                  style={{ height: `${Math.max(pct, 1)}%` }}
+                />
+                <div className="absolute bottom-full mb-2 hidden group-hover:block bg-neutral-900 text-white text-xs rounded px-2 py-1 whitespace-nowrap z-10">
+                  {d.day.slice(5)}: {formatSar(val)} · {d.rentals} rentals
+                </div>
+              </div>
+            );
+          })}
+        </div>
+        <div className="flex justify-between mt-2 text-xs text-neutral-400">
+          <span>{data[0]?.day.slice(5)}</span>
+          <span>{data[data.length - 1]?.day.slice(5)}</span>
+        </div>
+      </CardContent>
+    </Card>
   );
 }
 
