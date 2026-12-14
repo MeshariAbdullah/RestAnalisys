@@ -62,6 +62,7 @@ const NAV: NavItem[] = [
   // Admin
   { href: "/admin", label: "Admin Dashboard", icon: LayoutDashboard, roles: ["admin", "super_admin"] },
   { href: "/admin/approvals", label: "Asset Approvals", icon: ClipboardCheck, roles: ["admin", "super_admin"] },
+  { href: "/admin/rentals", label: "All Rentals", icon: FileText, roles: ["admin", "super_admin"] },
   { href: "/admin/users", label: "Users", icon: UsersIcon, roles: ["admin", "super_admin"] },
   { href: "/admin/disputes", label: "Disputes", icon: Gavel, roles: ["admin", "super_admin"] },
   { href: "/admin/sanad", label: "Sanad Tracking", icon: FileSignature, roles: ["admin", "super_admin"] },

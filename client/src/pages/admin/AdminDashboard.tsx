@@ -83,7 +83,20 @@ export default function AdminDashboard() {
         </Card>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <Link href="/admin/rentals">
+          <a>
+            <Card className="hover:shadow-md transition-shadow cursor-pointer">
+              <CardContent className="p-6">
+                <Receipt className="w-8 h-8 text-blue-500 mb-3" />
+                <p className="text-sm text-neutral-500">All rentals</p>
+                <p className="text-2xl font-bold">
+                  {isLoading ? "…" : (data?.rentalsThisMonth ?? 0)}
+                </p>
+              </CardContent>
+            </Card>
+          </a>
+        </Link>
         <Link href="/admin/disputes">
           <a>
             <Card className="hover:shadow-md transition-shadow cursor-pointer">

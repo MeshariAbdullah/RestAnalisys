@@ -46,6 +46,7 @@ import SanadTracking from "./pages/admin/SanadTracking";
 import AuditLogs from "./pages/admin/AuditLogs";
 import IntegrationEvents from "./pages/admin/IntegrationEvents";
 import SystemStatus from "./pages/admin/SystemStatus";
+import AdminRentals from "./pages/admin/Rentals";
 
 export default function App() {
   return (
@@ -160,6 +161,9 @@ export default function App() {
       </Route>
       <Route path="/admin/users">
         <ProtectedRoute roles={["admin", "super_admin"]}><UsersPage /></ProtectedRoute>
+      </Route>
+      <Route path="/admin/rentals">
+        <ProtectedRoute roles={["admin", "super_admin"]}><AdminRentals /></ProtectedRoute>
       </Route>
       <Route path="/admin/disputes">
         <ProtectedRoute roles={["admin", "super_admin"]}><DisputesPage /></ProtectedRoute>
