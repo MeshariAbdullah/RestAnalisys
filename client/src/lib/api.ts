@@ -555,6 +555,10 @@ export const operationsApi = {
     ),
   resolveAlert: (id: number) =>
     request(`/operations/alerts/${id}/resolve`, { method: "POST" }),
+  movements: (assetId: number) =>
+    request<Array<{ id: number; assetId: number; fromLocation: string; toLocation: string; reason: string; movedByUserId: number; createdAt: string }>>(
+      `/operations/inventory/${assetId}/movements`
+    ),
 };
 
 // ─────────────────────────────────────────────────────────────────────────────

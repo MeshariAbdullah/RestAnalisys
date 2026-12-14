@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { Link } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import {
   PackageSearch,
@@ -190,7 +191,11 @@ export default function Inventory() {
                   const CatIcon = CATEGORY_ICONS[item.category ?? "other"] ?? Box;
                   return (
                     <tr key={item.id} className="border-b last:border-0 hover:bg-neutral-50">
-                      <td className="p-4 font-mono text-xs">#{item.id}</td>
+                      <td className="p-4 font-mono text-xs">
+                        <Link href={`/admin/assets/${item.id}`}>
+                          <a className="text-amber-600 hover:underline">#{item.id}</a>
+                        </Link>
+                      </td>
                       <td className="p-4">
                         <p className="font-medium">{item.brand}</p>
                         <p className="text-xs text-neutral-500 mt-0.5">{item.title}</p>

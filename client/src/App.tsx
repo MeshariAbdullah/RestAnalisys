@@ -47,6 +47,7 @@ import AuditLogs from "./pages/admin/AuditLogs";
 import IntegrationEvents from "./pages/admin/IntegrationEvents";
 import SystemStatus from "./pages/admin/SystemStatus";
 import AdminRentals from "./pages/admin/Rentals";
+import AssetProfile from "./pages/admin/AssetProfile";
 
 export default function App() {
   return (
@@ -179,6 +180,13 @@ export default function App() {
       </Route>
       <Route path="/admin/integrations">
         <ProtectedRoute roles={["admin", "super_admin"]}><IntegrationEvents /></ProtectedRoute>
+      </Route>
+      <Route path="/admin/assets/:id">
+        {(params) => (
+          <ProtectedRoute roles={["admin", "super_admin", "operations"]}>
+            <AssetProfile id={Number(params.id)} />
+          </ProtectedRoute>
+        )}
       </Route>
       <Route path="/admin/system">
         <ProtectedRoute roles={["admin", "super_admin"]}><SystemStatus /></ProtectedRoute>
