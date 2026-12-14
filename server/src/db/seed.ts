@@ -29,6 +29,9 @@ import {
   shipments,
   operationalAlerts,
   inventoryMovements,
+  auditLogs,
+  notifications,
+  integrationEvents,
 } from "./schema.js";
 import { sarToHalalas, computeRentalQuote, computeOwnerPayout } from "../utils/money.js";
 import { generateLegalCommitment } from "../services/legalService.js";
@@ -559,6 +562,136 @@ async function seed() {
       toLocation: "renter",
       movedByUserId: ops.id,
       reason: "delivered_to_renter",
+    },
+  ]);
+
+  // ── Audit logs (sample entries) ──────────────────────────────────────
+  await db.insert(auditLogs).values([
+    {
+      actorUserId: admin.id,
+      actorRole: "admin",
+      action: "asset.approve",
+      entityType: "asset",
+      entityId: asset1.id,
+      afterJson: { status: "listed" } as object,
+      ip: "10.0.0.1",
+    },
+    {
+      actorUserId: admin.id,
+      actorRole: "admin",
+      action: "asset.approve",
+      entityType: "asset",
+      entityId: asset2.id,
+      afterJson: { status: "listed" } as object,
+      ip: "10.0.0.1",
+    },
+    {
+      actorUserId: renter.id,
+      actorRole: "renter",
+      action: "rental.create",
+      entityType: "rental",
+      entityId: activeRental.id,
+      afterJson: { reference: activeRental.reference } as object,
+    },
+    {
+      actorUserId: renter.id,
+      actorRole: "renter",
+      action: "legal.sign",
+      entityType: "legal_commitment",
+      entityId: legalCommitment.id,
+    },
+    {
+      actorUserId: owner.id,
+      actorRole: "owner",
+      action: "dispute.open",
+      entityType: "dispute",
+      afterJson: { category: "damage" } as object,
+    },
+    {
+      actorUserId: ops.id,
+      actorRole: "operations",
+      action: "ops.shipment_scheduled",
+      entityType: "shipment",
+    },
+  ]);
+
+  // ── Notifications (sample entries) ─────────────────────────────────
+  await db.insert(notifications).values([
+    {
+      userId: renter.id,
+      title: "Rental Confirmed",
+      body: `Your rental ${activeRental.reference} has been confirmed and shipped.`,
+      category: "rental",
+      entityType: "rental",
+      entityId: activeRental.id,
+    },
+    {
+      userId: owner.id,
+      title: "Asset Rented",
+      body: `Your ${asset2.title} has been rented out.`,
+      category: "rental",
+      entityType: "rental",
+      entityId: activeRental.id,
+    },
+    {
+      userId: owner.id,
+      title: "Payout Released",
+      body: `Payout for rental ${closedRental.reference} has been deposited.`,
+      category: "payment",
+      entityType: "rental",
+      entityId: closedRental.id,
+      readAt: new Date(),
+    },
+    {
+      userId: newRenter.id,
+      title: "Dispute Filed",
+      body: "A damage dispute has been filed against your rental.",
+      category: "dispute",
+      entityType: "dispute",
+    },
+  ]);
+
+  // ── Integration events (sample entries) ─────────────────────────────
+  await db.insert(integrationEvents).values([
+    {
+      provider: "nafath",
+      eventType: "identity_verified",
+      referenceId: renter.nationalId!,
+      payloadJson: { status: "verified", userId: renter.id } as object,
+      processed: true,
+      processedAt: new Date(),
+    },
+    {
+      provider: "nafith",
+      eventType: "sanad_issued",
+      referenceId: "NFT-DEMO-ACTIVE",
+      payloadJson: { status: "active", rentalId: activeRental.id } as object,
+      processed: true,
+      processedAt: new Date(),
+    },
+    {
+      provider: "hyperpay",
+      eventType: "payment_captured",
+      referenceId: "PAY-DEMO-ACTIVE",
+      payloadJson: { amount: activeQuote.totalPayableHalalas, currency: "SAR" } as object,
+      processed: true,
+      processedAt: new Date(),
+    },
+    {
+      provider: "zatca",
+      eventType: "invoice_submitted",
+      referenceId: "INV-2024-00000001",
+      payloadJson: { status: "cleared" } as object,
+      processed: true,
+      processedAt: new Date(),
+    },
+    {
+      provider: "courier",
+      eventType: "delivery_confirmed",
+      referenceId: "SMSA-1234567",
+      payloadJson: { status: "delivered", trackingNumber: "SMSA-1234567" } as object,
+      processed: false,
+      error: "Webhook retry: could not match tracking number",
     },
   ]);
 

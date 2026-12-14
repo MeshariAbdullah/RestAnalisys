@@ -120,6 +120,10 @@ Errors follow the shape `{ error: string, code?: string, details?: any }`.
 | GET    | `/users`              | admin / super_admin   | All users (filter by role)             |
 | POST   | `/users/:id/block`    | admin / super_admin   | Block or unblock a user                |
 | POST   | `/users`              | super_admin           | Create staff users                     |
+| GET    | `/audit-logs`         | admin / super_admin   | Audit log viewer (paginated, filterable) |
+| GET    | `/audit-logs/stats`   | admin / super_admin   | Audit action counts (last 30 days)     |
+| GET    | `/integration-events` | admin / super_admin   | Integration event viewer (paginated)   |
+| POST   | `/integration-events/:id/reprocess` | admin / super_admin | Reset event for reprocessing |
 
 ## Owner Agreements — `/api/owner-agreements`
 
