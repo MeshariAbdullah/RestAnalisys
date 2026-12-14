@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { Link } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { Search, Diamond, Watch, Shirt, Gem } from "lucide-react";
@@ -19,13 +19,36 @@ const CATEGORIES = [
 export default function Browse() {
   const [category, setCategory] = useState<string | undefined>(undefined);
   const [search, setSearch] = useState("");
+  const [extraItems, setExtraItems] = useState<Asset[]>([]);
+  const [nextCursor, setNextCursor] = useState<number | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
 
   const { data, isLoading } = useQuery({
     queryKey: ["listings", category],
-    queryFn: () => assetsApi.listings({ category }),
+    queryFn: () => assetsApi.listings({ category, limit: 20 }),
   });
 
-  const filtered = (data?.items ?? []).filter((a: Asset) =>
+  useEffect(() => {
+    setExtraItems([]);
+    setNextCursor(data?.nextCursor ?? null);
+  }, [data]);
+
+  const items = [...(data?.items ?? []), ...extraItems];
+  const total = data?.total ?? 0;
+
+  async function loadMore() {
+    if (nextCursor == null || loadingMore) return;
+    setLoadingMore(true);
+    try {
+      const page = await assetsApi.listings({ category, limit: 20, cursor: nextCursor });
+      setExtraItems((prev) => [...prev, ...page.items]);
+      setNextCursor(page.nextCursor);
+    } finally {
+      setLoadingMore(false);
+    }
+  }
+
+  const filtered = items.filter((a: Asset) =>
     search
       ? `${a.brand} ${a.title} ${a.model ?? ""}`
           .toLowerCase()
@@ -69,6 +92,12 @@ export default function Browse() {
           ))}
         </div>
       </div>
+
+      {total > 0 && (
+        <p className="text-sm text-neutral-500 mb-4">
+          Showing {filtered.length} of {total} items
+        </p>
+      )}
 
       {isLoading ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -135,6 +164,18 @@ export default function Browse() {
               </a>
             </Link>
           ))}
+        </div>
+      )}
+
+      {nextCursor != null && !isLoading && (
+        <div className="text-center mt-8">
+          <Button
+            variant="outline"
+            onClick={loadMore}
+            disabled={loadingMore}
+          >
+            {loadingMore ? "Loading…" : "Load more"}
+          </Button>
         </div>
       )}
     </div>

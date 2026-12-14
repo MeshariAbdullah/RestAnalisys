@@ -17,7 +17,7 @@ import { rentalsApi, paymentsApi, formatSar, type Rental } from "@/lib/api";
 
 function statusBadge(status: string) {
   const map: Record<string, { className: string; label: string }> = {
-    pending_legal: { className: "bg-amber-100 text-amber-700", label: "Awaiting signature" },
+    pending_legal_signing: { className: "bg-amber-100 text-amber-700", label: "Awaiting signature" },
     pending_payment: { className: "bg-blue-100 text-blue-700", label: "Awaiting payment" },
     confirmed: { className: "bg-indigo-100 text-indigo-700", label: "Confirmed" },
     out_for_delivery: { className: "bg-purple-100 text-purple-700", label: "Out for delivery" },
@@ -48,7 +48,7 @@ export default function RenterDashboard() {
     ["active", "out_for_delivery", "confirmed"].includes(r.status)
   );
   const pendingAction = rentals.filter((r) =>
-    ["pending_legal", "pending_payment"].includes(r.status)
+    ["pending_legal_signing", "pending_payment"].includes(r.status)
   );
   const totalSpent = payments
     .filter((p) => p.status === "captured")
@@ -111,36 +111,32 @@ export default function RenterDashboard() {
           </h2>
           <div className="space-y-2">
             {pendingAction.map((rental) => (
-              <Card key={rental.id} className="border-amber-200 bg-amber-50/50">
-                <CardContent className="p-4 flex items-center gap-4">
-                  <div className="flex-1">
-                    <p className="font-medium">{rental.reference}</p>
-                    <p className="text-sm text-neutral-500">
-                      {rental.startDate} — {rental.endDate}
-                    </p>
-                  </div>
-                  {statusBadge(rental.status)}
-                  <Link
-                    href={
-                      rental.status === "pending_legal"
-                        ? `/my-rentals`
-                        : `/my-rentals`
-                    }
-                  >
-                    <Button size="sm" variant="outline">
-                      {rental.status === "pending_legal" ? (
-                        <>
-                          <FileSignature className="w-3 h-3 mr-1" /> Sign
-                        </>
-                      ) : (
-                        <>
-                          <CreditCard className="w-3 h-3 mr-1" /> Pay
-                        </>
-                      )}
-                    </Button>
-                  </Link>
-                </CardContent>
-              </Card>
+              <Link key={rental.id} href={`/rentals/${rental.id}`}>
+                <a className="block">
+                  <Card className="border-amber-200 bg-amber-50/50 hover:shadow-sm transition-shadow cursor-pointer">
+                    <CardContent className="p-4 flex items-center gap-4">
+                      <div className="flex-1">
+                        <p className="font-medium">{rental.reference}</p>
+                        <p className="text-sm text-neutral-500">
+                          {rental.startDate} — {rental.endDate}
+                        </p>
+                      </div>
+                      {statusBadge(rental.status)}
+                      <Button size="sm" variant="outline" tabIndex={-1}>
+                        {rental.status === "pending_legal_signing" ? (
+                          <>
+                            <FileSignature className="w-3 h-3 mr-1" /> Sign
+                          </>
+                        ) : (
+                          <>
+                            <CreditCard className="w-3 h-3 mr-1" /> Pay
+                          </>
+                        )}
+                      </Button>
+                    </CardContent>
+                  </Card>
+                </a>
+              </Link>
             ))}
           </div>
         </div>
@@ -176,20 +172,24 @@ export default function RenterDashboard() {
       ) : (
         <div className="space-y-2">
           {rentals.slice(0, 10).map((rental: Rental) => (
-            <Card key={rental.id} className="hover:bg-neutral-50/50 transition-colors">
-              <CardContent className="p-4 flex items-center gap-4">
-                <div className="flex-1 min-w-0">
-                  <p className="font-medium">{rental.reference}</p>
-                  <p className="text-sm text-neutral-500">
-                    {rental.startDate} — {rental.endDate} ({rental.durationDays}d)
-                  </p>
-                </div>
-                <p className="text-sm font-semibold">
-                  {formatSar(rental.totalPayableHalalas)}
-                </p>
-                {statusBadge(rental.status)}
-              </CardContent>
-            </Card>
+            <Link key={rental.id} href={`/rentals/${rental.id}`}>
+              <a className="block">
+                <Card className="hover:bg-neutral-50/50 hover:shadow-sm transition-all cursor-pointer">
+                  <CardContent className="p-4 flex items-center gap-4">
+                    <div className="flex-1 min-w-0">
+                      <p className="font-medium">{rental.reference}</p>
+                      <p className="text-sm text-neutral-500">
+                        {rental.startDate} — {rental.endDate} ({rental.durationDays}d)
+                      </p>
+                    </div>
+                    <p className="text-sm font-semibold">
+                      {formatSar(rental.totalPayableHalalas)}
+                    </p>
+                    {statusBadge(rental.status)}
+                  </CardContent>
+                </Card>
+              </a>
+            </Link>
           ))}
         </div>
       )}

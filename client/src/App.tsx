@@ -14,6 +14,7 @@ import Browse from "./pages/renter/Browse";
 import ItemDetail from "./pages/renter/ItemDetail";
 import LegalCommitmentPage from "./pages/renter/LegalCommitment";
 import MyRentals from "./pages/renter/MyRentals";
+import RentalDetail from "./pages/renter/RentalDetail";
 import OpenDispute from "./pages/renter/OpenDispute";
 
 // Owner
@@ -82,6 +83,13 @@ export default function App() {
       </Route>
       <Route path="/my-rentals">
         <ProtectedRoute roles={["renter"]}><MyRentals /></ProtectedRoute>
+      </Route>
+      <Route path="/rentals/:id">
+        {(params) => (
+          <ProtectedRoute roles={["renter", "owner"]}>
+            <RentalDetail id={Number(params.id)} />
+          </ProtectedRoute>
+        )}
       </Route>
       <Route path="/dispute">
         <ProtectedRoute roles={["renter", "owner"]}><OpenDispute /></ProtectedRoute>

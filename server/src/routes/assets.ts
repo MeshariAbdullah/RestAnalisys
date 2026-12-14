@@ -331,6 +331,13 @@ router.get(
     if (filter.maxDaily)
       conditions.push(lte(assets.dailyRentalPriceHalalas, filter.maxDaily));
 
+    const offset = filter.cursor ?? 0;
+
+    const [countResult] = await db
+      .select({ total: sql<number>`count(*)` })
+      .from(assets)
+      .where(and(...conditions));
+
     const rows = await db
       .select({
         id: assets.id,
@@ -347,9 +354,13 @@ router.get(
       .from(assets)
       .where(and(...conditions))
       .orderBy(desc(assets.updatedAt))
-      .limit(filter.limit);
+      .limit(filter.limit)
+      .offset(offset);
 
-    res.json({ items: rows, count: rows.length });
+    const total = Number(countResult?.total ?? 0);
+    const nextCursor = offset + rows.length < total ? offset + rows.length : null;
+
+    res.json({ items: rows, total, nextCursor });
   })
 );
 
