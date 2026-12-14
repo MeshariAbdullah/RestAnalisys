@@ -152,6 +152,7 @@ router.get(
         id: assets.id,
         title: assets.title,
         brand: assets.brand,
+        category: assets.category,
         status: assets.status,
         warehouseLocationCode: assets.warehouseLocationCode,
         evaluatedValueHalalas: assets.evaluatedValueHalalas,
