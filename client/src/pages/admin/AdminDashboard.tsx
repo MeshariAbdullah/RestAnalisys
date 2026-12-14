@@ -11,6 +11,7 @@ import {
   TrendingUp,
   ScrollText,
   Webhook,
+  Activity,
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { adminApi, formatSar } from "@/lib/api";
@@ -126,7 +127,7 @@ export default function AdminDashboard() {
         </Link>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4">
         <Link href="/admin/audit">
           <a>
             <Card className="hover:shadow-md transition-shadow cursor-pointer">
@@ -148,6 +149,19 @@ export default function AdminDashboard() {
                 <p className="text-sm text-neutral-500">Integration events</p>
                 <p className="text-sm mt-1">
                   Nafath, Nafith, payment gateway and courier webhooks
+                </p>
+              </CardContent>
+            </Card>
+          </a>
+        </Link>
+        <Link href="/admin/system">
+          <a>
+            <Card className="hover:shadow-md transition-shadow cursor-pointer">
+              <CardContent className="p-6">
+                <Activity className="w-8 h-8 text-green-500 mb-3" />
+                <p className="text-sm text-neutral-500">System status</p>
+                <p className="text-sm mt-1">
+                  Integration health, DB stats and error monitoring
                 </p>
               </CardContent>
             </Card>
