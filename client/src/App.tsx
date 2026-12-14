@@ -5,6 +5,8 @@ import ProtectedRoute from "./components/ProtectedRoute";
 import Landing from "./pages/Landing";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
+import NotificationsPage from "./pages/Notifications";
+import ProfilePage from "./pages/Profile";
 
 // Renter
 import Browse from "./pages/renter/Browse";
@@ -43,6 +45,14 @@ export default function App() {
       <Route path="/" component={Landing} />
       <Route path="/login" component={Login} />
       <Route path="/register" component={Register} />
+
+      {/* Shared authenticated pages */}
+      <Route path="/notifications">
+        <ProtectedRoute><NotificationsPage /></ProtectedRoute>
+      </Route>
+      <Route path="/profile">
+        <ProtectedRoute><ProfilePage /></ProtectedRoute>
+      </Route>
 
       {/* Renter */}
       <Route path="/browse">

@@ -684,6 +684,32 @@ export const auditLogs = pgTable(
 // Integration webhooks (Nafath, Nafith, payment gateway, courier)
 // ─────────────────────────────────────────────────────────────────────────────
 
+export const notificationChannelEnum = pgEnum("notification_channel", [
+  "in_app",
+  "email",
+  "sms",
+]);
+
+export const notifications = pgTable(
+  "notifications",
+  {
+    id: bigserial("id", { mode: "number" }).primaryKey(),
+    userId: integer("user_id").references(() => users.id).notNull(),
+    channel: notificationChannelEnum("channel").notNull().default("in_app"),
+    title: text("title").notNull(),
+    body: text("body").notNull(),
+    category: text("category").notNull(), // rental | payment | legal | inspection | system
+    entityType: text("entity_type"),
+    entityId: integer("entity_id"),
+    readAt: timestamp("read_at"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (t) => ({
+    userIdx: index("notifications_user_idx").on(t.userId),
+    unreadIdx: index("notifications_unread_idx").on(t.userId, t.readAt),
+  })
+);
+
 export const integrationEvents = pgTable("integration_events", {
   id: bigserial("id", { mode: "number" }).primaryKey(),
   provider: text("provider").notNull(), // nafath | nafith | hyperpay | zatca | courier
@@ -713,3 +739,4 @@ export type SanadRecord = typeof sanadRecords.$inferSelect;
 export type Payment = typeof payments.$inferSelect;
 export type Dispute = typeof disputes.$inferSelect;
 export type Shipment = typeof shipments.$inferSelect;
+export type Notification = typeof notifications.$inferSelect;

@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { Link, useLocation } from "wouter";
 import { cn } from "@/lib/utils";
 import {
@@ -19,8 +19,11 @@ import {
   Diamond,
   Wallet,
   FileSignature,
+  Bell,
+  UserCircle,
 } from "lucide-react";
 import type { Role, User } from "@/lib/api";
+import { notificationsApi } from "@/lib/api";
 import { clearSession, getCurrentUser } from "@/lib/auth";
 
 interface NavItem {
@@ -70,11 +73,21 @@ function roleLabel(role: Role): string {
 }
 
 export default function Layout({ children }: { children: React.ReactNode }) {
-  const [location] = useLocation();
+  const [location, setLocation] = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [unreadCount, setUnreadCount] = useState(0);
   const user: User | null = getCurrentUser();
 
   const items = user ? NAV.filter((n) => n.roles.includes(user.role)) : [];
+
+  useEffect(() => {
+    if (!user) return;
+    notificationsApi.unreadCount().then((r) => setUnreadCount(r.unread)).catch(() => {});
+    const interval = setInterval(() => {
+      notificationsApi.unreadCount().then((r) => setUnreadCount(r.unread)).catch(() => {});
+    }, 30_000);
+    return () => clearInterval(interval);
+  }, [user?.id]);
 
   function handleLogout() {
     clearSession();
@@ -162,7 +175,32 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         </div>
       </aside>
 
-      <main className="flex-1 overflow-auto">{children}</main>
+      <main className="flex-1 overflow-auto">
+        {user && (
+          <div className="flex items-center justify-end gap-2 px-6 py-3 border-b bg-white">
+            <button
+              onClick={() => setLocation("/notifications")}
+              className="relative p-2 rounded-lg hover:bg-neutral-100 transition-colors"
+              title="Notifications"
+            >
+              <Bell className="w-5 h-5 text-neutral-600" />
+              {unreadCount > 0 && (
+                <span className="absolute -top-0.5 -right-0.5 w-5 h-5 bg-red-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center">
+                  {unreadCount > 99 ? "99+" : unreadCount}
+                </span>
+              )}
+            </button>
+            <button
+              onClick={() => setLocation("/profile")}
+              className="p-2 rounded-lg hover:bg-neutral-100 transition-colors"
+              title="Profile"
+            >
+              <UserCircle className="w-5 h-5 text-neutral-600" />
+            </button>
+          </div>
+        )}
+        {children}
+      </main>
     </div>
   );
 }

@@ -19,10 +19,12 @@ Errors follow the shape `{ error: string, code?: string, details?: any }`.
 
 | Method | Path                 | Roles           | Purpose                                |
 | ------ | -------------------- | --------------- | -------------------------------------- |
-| POST   | `/register`          | public          | Create a renter or owner account       |
-| POST   | `/login`             | public          | Email + password → JWT                 |
+| POST   | `/register`          | public          | Create a renter or owner account (rate-limited) |
+| POST   | `/login`             | public          | Email + password → JWT (rate-limited)  |
 | POST   | `/nafath/initiate`   | authenticated   | Begin Nafath identity verification     |
 | GET    | `/me`                | authenticated   | Current user profile                   |
+| PATCH  | `/profile`           | authenticated   | Update name, phone, address            |
+| POST   | `/change-password`   | authenticated   | Change password (rate-limited)         |
 
 ## Assets — `/api/assets`
 
@@ -118,6 +120,25 @@ Errors follow the shape `{ error: string, code?: string, details?: any }`.
 | GET    | `/users`              | admin / super_admin   | All users (filter by role)             |
 | POST   | `/users/:id/block`    | admin / super_admin   | Block or unblock a user                |
 | POST   | `/users`              | super_admin           | Create staff users                     |
+
+## Owner Agreements — `/api/owner-agreements`
+
+| Method | Path    | Roles                 | Purpose                                |
+| ------ | ------- | --------------------- | -------------------------------------- |
+| POST   | `/`     | owner                 | Create a new consignment agreement     |
+| GET    | `/mine` | owner                 | My agreements                          |
+| POST   | `/sign` | owner                 | Sign a pending agreement               |
+| GET    | `/`     | admin / super_admin   | All owner agreements                   |
+
+## Notifications & Profile — `/api/auth`
+
+| Method | Path                     | Roles         | Purpose                                |
+| ------ | ------------------------ | ------------- | -------------------------------------- |
+| PATCH  | `/profile`               | authenticated | Update name, phone, address            |
+| POST   | `/change-password`       | authenticated | Change password (requires current)     |
+| GET    | `/notifications`         | authenticated | List notifications (?unread=true)      |
+| POST   | `/notifications/read`    | authenticated | Mark notifications as read             |
+| GET    | `/notifications/count`   | authenticated | Unread notification count              |
 
 ## Health
 

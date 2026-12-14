@@ -580,6 +580,46 @@ export const adminApi = {
     request<Array<Record<string, unknown>>>("/admin/risk/recent"),
 };
 
+export interface Notification {
+  id: number;
+  userId: number;
+  channel: string;
+  title: string;
+  body: string;
+  category: string;
+  entityType?: string;
+  entityId?: number;
+  readAt?: string;
+  createdAt: string;
+}
+
+export const profileApi = {
+  update: (data: { fullName?: string; phone?: string; nationalAddressJson?: Record<string, string> }) =>
+    request<Partial<User>>("/auth/profile", {
+      method: "PATCH",
+      body: JSON.stringify(data),
+    }),
+  changePassword: (currentPassword: string, newPassword: string) =>
+    request<{ message: string }>("/auth/change-password", {
+      method: "POST",
+      body: JSON.stringify({ currentPassword, newPassword }),
+    }),
+};
+
+export const notificationsApi = {
+  list: (unread?: boolean) => {
+    const qs = unread ? "?unread=true" : "";
+    return request<Notification[]>(`/auth/notifications${qs}`);
+  },
+  markRead: (ids: number[]) =>
+    request<{ updated: number }>("/auth/notifications/read", {
+      method: "POST",
+      body: JSON.stringify({ ids }),
+    }),
+  unreadCount: () =>
+    request<{ unread: number }>("/auth/notifications/count"),
+};
+
 export const healthApi = {
   check: () => request<{ ok: boolean; service: string; version: string; integrations: Record<string, boolean> }>("/health"),
 };
