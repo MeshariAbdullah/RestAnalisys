@@ -321,10 +321,42 @@ router.get(
   authenticate,
   requirePermission("rental.read.own"),
   asyncHandler(async (req: AuthedRequest, res) => {
+    const userId = req.user!.userId;
+    const role = req.user!.role;
+    const condition =
+      role === "owner"
+        ? eq(rentals.ownerId, userId)
+        : eq(rentals.renterId, userId);
     const rows = await db
-      .select()
+      .select({
+        id: rentals.id,
+        reference: rentals.reference,
+        assetId: rentals.assetId,
+        renterId: rentals.renterId,
+        ownerId: rentals.ownerId,
+        status: rentals.status,
+        startDate: rentals.startDate,
+        endDate: rentals.endDate,
+        durationDays: rentals.durationDays,
+        dailyPriceHalalas: rentals.dailyPriceHalalas,
+        rentalSubtotalHalalas: rentals.rentalSubtotalHalalas,
+        platformFeeHalalas: rentals.platformFeeHalalas,
+        vatHalalas: rentals.vatHalalas,
+        totalPayableHalalas: rentals.totalPayableHalalas,
+        trustScoreAtBooking: rentals.trustScoreAtBooking,
+        legalCommitmentPct: rentals.legalCommitmentPct,
+        legalCommitmentHalalas: rentals.legalCommitmentHalalas,
+        confirmedAt: rentals.confirmedAt,
+        deliveredAt: rentals.deliveredAt,
+        returnedAt: rentals.returnedAt,
+        closedAt: rentals.closedAt,
+        createdAt: rentals.createdAt,
+        assetTitle: assets.title,
+        assetBrand: assets.brand,
+      })
       .from(rentals)
-      .where(eq(rentals.renterId, req.user!.userId))
+      .leftJoin(assets, eq(rentals.assetId, assets.id))
+      .where(condition)
       .orderBy(desc(rentals.createdAt));
     res.json(rows);
   })
