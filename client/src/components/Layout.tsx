@@ -40,6 +40,7 @@ const NAV: NavItem[] = [
   { href: "/renter", label: "Dashboard", icon: LayoutDashboard, roles: ["renter"] },
   { href: "/browse", label: "Browse Catalog", icon: ShoppingBag, roles: ["renter"] },
   { href: "/my-rentals", label: "My Rentals", icon: FileText, roles: ["renter"] },
+  { href: "/dispute", label: "Open Dispute", icon: Gavel, roles: ["renter", "owner"] },
 
   // Owner
   { href: "/owner", label: "Owner Dashboard", icon: LayoutDashboard, roles: ["owner"] },

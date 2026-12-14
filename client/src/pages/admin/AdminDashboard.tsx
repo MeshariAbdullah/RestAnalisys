@@ -9,6 +9,8 @@ import {
   FileSignature,
   AlertOctagon,
   TrendingUp,
+  ScrollText,
+  Webhook,
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { adminApi, formatSar } from "@/lib/api";
@@ -117,6 +119,35 @@ export default function AdminDashboard() {
                 </p>
                 <p className="text-2xl font-bold">
                   {isLoading ? "…" : data?.sanadsUnderExecution ?? 0}
+                </p>
+              </CardContent>
+            </Card>
+          </a>
+        </Link>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+        <Link href="/admin/audit">
+          <a>
+            <Card className="hover:shadow-md transition-shadow cursor-pointer">
+              <CardContent className="p-6">
+                <ScrollText className="w-8 h-8 text-neutral-500 mb-3" />
+                <p className="text-sm text-neutral-500">Audit logs</p>
+                <p className="text-sm mt-1">
+                  Immutable record of all platform actions
+                </p>
+              </CardContent>
+            </Card>
+          </a>
+        </Link>
+        <Link href="/admin/integrations">
+          <a>
+            <Card className="hover:shadow-md transition-shadow cursor-pointer">
+              <CardContent className="p-6">
+                <Webhook className="w-8 h-8 text-neutral-500 mb-3" />
+                <p className="text-sm text-neutral-500">Integration events</p>
+                <p className="text-sm mt-1">
+                  Nafath, Nafith, payment gateway and courier webhooks
                 </p>
               </CardContent>
             </Card>
