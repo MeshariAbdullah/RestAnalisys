@@ -73,12 +73,37 @@ export async function generateZatcaInvoice(i: InvoiceInput) {
   const invoiceNumber = `INV-${new Date().getFullYear()}-${i.paymentId
     .toString()
     .padStart(8, "0")}`;
-  // Real impl: build UBL 2.1 XML, sign with CSID, POST to ZATCA Fatoora API.
-  // Dev impl: return placeholder URLs + a stub QR.
+  const now = new Date().toISOString();
+  const totalSar = (i.totalHalalas / 100).toFixed(2);
+  const vatSar = i.lineItems
+    .reduce((s, l) => s + l.vatHalalas, 0);
+  const vatTotal = (vatSar / 100).toFixed(2);
+
+  // ZATCA Phase 2 TLV-encoded QR (dev stub)
+  // TLV: Tag(1)=seller, Tag(2)=VAT number, Tag(3)=timestamp, Tag(4)=total, Tag(5)=VAT
+  const sellerName = "MLR Platform";
+  const vatNumber = process.env.PLATFORM_VAT_NUMBER ?? "300000000000003";
+  const tlvParts = [
+    tlvEncode(1, sellerName),
+    tlvEncode(2, vatNumber),
+    tlvEncode(3, now),
+    tlvEncode(4, totalSar),
+    tlvEncode(5, vatTotal),
+  ];
+  const qrBase64 = Buffer.concat(tlvParts).toString("base64");
+
   return {
     invoiceNumber,
     invoiceXmlUrl: `https://zatca-stub.local/${invoiceNumber}.xml`,
-    invoiceQrBase64: Buffer.from(`${invoiceNumber}:${i.totalHalalas}`).toString("base64"),
-    invoicedAt: new Date().toISOString(),
+    invoiceQrBase64: qrBase64,
+    invoicedAt: now,
   };
+}
+
+function tlvEncode(tag: number, value: string): Buffer {
+  const valBuf = Buffer.from(value, "utf8");
+  return Buffer.concat([
+    Buffer.from([tag, valBuf.length]),
+    valBuf,
+  ]);
 }
