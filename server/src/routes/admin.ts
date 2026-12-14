@@ -3,7 +3,7 @@
  */
 
 import { Router } from "express";
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import { db } from "../db/index.js";
 import {
   users,
@@ -13,6 +13,8 @@ import {
   disputes,
   sanadRecords,
   riskScores,
+  auditLogs,
+  integrationEvents,
 } from "../db/schema.js";
 import { authenticate, AuthedRequest } from "../middleware/auth.js";
 import { requirePermission } from "../middleware/rbac.js";
@@ -218,6 +220,120 @@ router.get(
       .orderBy(desc(riskScores.createdAt))
       .limit(100);
     res.json(rows);
+  })
+);
+
+// ── Integration events viewer ─────────────────────────────────────────────
+router.get(
+  "/integration-events",
+  authenticate,
+  requirePermission("system.audit"),
+  asyncHandler(async (req, res) => {
+    const provider = req.query.provider as string | undefined;
+    const processed = req.query.processed as string | undefined;
+    const limit = Math.min(Number(req.query.limit) || 50, 200);
+    const offset = Number(req.query.offset) || 0;
+
+    const conditions = [];
+    if (provider) conditions.push(eq(integrationEvents.provider, provider));
+    if (processed === "true") conditions.push(eq(integrationEvents.processed, true));
+    if (processed === "false") conditions.push(eq(integrationEvents.processed, false));
+
+    const rows = await db
+      .select()
+      .from(integrationEvents)
+      .where(conditions.length ? and(...conditions) : undefined)
+      .orderBy(desc(integrationEvents.createdAt))
+      .limit(limit)
+      .offset(offset);
+    res.json({ items: rows });
+  })
+);
+
+router.post(
+  "/integration-events/:id/reprocess",
+  authenticate,
+  requirePermission("system.audit"),
+  asyncHandler(async (req: AuthedRequest, res) => {
+    const id = Number(req.params.id);
+    const [updated] = await db
+      .update(integrationEvents)
+      .set({ processed: false, error: null, processedAt: null })
+      .where(eq(integrationEvents.id, id))
+      .returning();
+    if (!updated) throw new NotFoundError("Integration event");
+    await recordAudit({
+      req,
+      action: "admin.integration_event_reprocess",
+      entityType: "integration_event",
+      entityId: id,
+    });
+    res.json(updated);
+  })
+);
+
+// ── Audit log viewer ──────────────────────────────────────────────────────
+router.get(
+  "/audit-logs",
+  authenticate,
+  requirePermission("system.audit"),
+  asyncHandler(async (req, res) => {
+    const entityType = req.query.entityType as string | undefined;
+    const entityId = req.query.entityId ? Number(req.query.entityId) : undefined;
+    const actorUserId = req.query.actorUserId ? Number(req.query.actorUserId) : undefined;
+    const action = req.query.action as string | undefined;
+    const limit = Math.min(Number(req.query.limit) || 50, 200);
+    const offset = Number(req.query.offset) || 0;
+
+    const conditions = [];
+    if (entityType) conditions.push(eq(auditLogs.entityType, entityType));
+    if (entityId) conditions.push(eq(auditLogs.entityId, entityId));
+    if (actorUserId) conditions.push(eq(auditLogs.actorUserId, actorUserId));
+    if (action) conditions.push(eq(auditLogs.action, action));
+
+    const rows = await db
+      .select({
+        id: auditLogs.id,
+        actorUserId: auditLogs.actorUserId,
+        actorRole: auditLogs.actorRole,
+        actorEmail: users.email,
+        actorName: users.fullName,
+        action: auditLogs.action,
+        entityType: auditLogs.entityType,
+        entityId: auditLogs.entityId,
+        beforeJson: auditLogs.beforeJson,
+        afterJson: auditLogs.afterJson,
+        ip: auditLogs.ip,
+        createdAt: auditLogs.createdAt,
+      })
+      .from(auditLogs)
+      .leftJoin(users, eq(auditLogs.actorUserId, users.id))
+      .where(conditions.length ? and(...conditions) : undefined)
+      .orderBy(desc(auditLogs.createdAt))
+      .limit(limit)
+      .offset(offset);
+    res.json({ items: rows });
+  })
+);
+
+router.get(
+  "/audit-logs/stats",
+  authenticate,
+  requirePermission("system.audit"),
+  asyncHandler(async (_req, res) => {
+    const thirtyDaysAgo = new Date();
+    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+
+    const rows = await db
+      .select({
+        action: auditLogs.action,
+        count: sql<number>`count(*)`,
+      })
+      .from(auditLogs)
+      .where(gte(auditLogs.createdAt, thirtyDaysAgo))
+      .groupBy(auditLogs.action)
+      .orderBy(sql`count(*) desc`);
+    res.json(rows.map((r) => ({ action: r.action, count: Number(r.count) })));
   })
 );
 

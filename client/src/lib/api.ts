@@ -578,6 +578,66 @@ export const adminApi = {
     }),
   recentRiskDecisions: () =>
     request<Array<Record<string, unknown>>>("/admin/risk/recent"),
+  auditLogs: (params?: {
+    entityType?: string;
+    action?: string;
+    actorUserId?: number;
+    entityId?: number;
+    limit?: number;
+    offset?: number;
+  }) => {
+    const qs = new URLSearchParams();
+    if (params?.entityType) qs.set("entityType", params.entityType);
+    if (params?.action) qs.set("action", params.action);
+    if (params?.actorUserId) qs.set("actorUserId", String(params.actorUserId));
+    if (params?.entityId) qs.set("entityId", String(params.entityId));
+    if (params?.limit) qs.set("limit", String(params.limit));
+    if (params?.offset) qs.set("offset", String(params.offset));
+    return request<{
+      items: Array<{
+        id: number;
+        actorUserId?: number;
+        actorRole?: string;
+        actorEmail?: string;
+        actorName?: string;
+        action: string;
+        entityType: string;
+        entityId?: number;
+        ip?: string;
+        createdAt: string;
+      }>;
+      total?: number;
+    }>(`/admin/audit-logs?${qs}`);
+  },
+  auditLogStats: () =>
+    request<Array<{ action: string; count: number }>>("/admin/audit-logs/stats"),
+  integrationEvents: (params?: {
+    provider?: string;
+    processed?: boolean;
+    limit?: number;
+    offset?: number;
+  }) => {
+    const qs = new URLSearchParams();
+    if (params?.provider) qs.set("provider", params.provider);
+    if (params?.processed !== undefined) qs.set("processed", String(params.processed));
+    if (params?.limit) qs.set("limit", String(params.limit));
+    if (params?.offset) qs.set("offset", String(params.offset));
+    return request<{
+      items: Array<{
+        id: number;
+        provider: string;
+        eventType: string;
+        referenceId?: string;
+        processed: boolean;
+        error?: string;
+        createdAt: string;
+      }>;
+    }>(`/admin/integration-events?${qs}`);
+  },
+  reprocessEvent: (id: number) =>
+    request<Record<string, unknown>>(`/admin/integration-events/${id}/reprocess`, {
+      method: "POST",
+    }),
 };
 
 export interface Notification {
@@ -618,6 +678,29 @@ export const notificationsApi = {
     }),
   unreadCount: () =>
     request<{ unread: number }>("/auth/notifications/count"),
+};
+
+export const ownerAgreementsApi = {
+  mine: () =>
+    request<Array<{
+      id: number;
+      ownerId: number;
+      version: string;
+      commissionPct: number;
+      guaranteeAccepted: boolean;
+      signedAt?: string;
+      signedIp?: string;
+      effectiveFrom: string;
+      effectiveUntil?: string;
+      createdAt: string;
+    }>>("/owner-agreements/mine"),
+  create: () =>
+    request<Record<string, unknown>>("/owner-agreements", { method: "POST" }),
+  sign: (agreementId: number) =>
+    request<Record<string, unknown>>("/owner-agreements/sign", {
+      method: "POST",
+      body: JSON.stringify({ agreementId, acceptTerms: true }),
+    }),
 };
 
 export const healthApi = {

@@ -21,6 +21,8 @@ import {
   FileSignature,
   Bell,
   UserCircle,
+  Webhook,
+  ScrollText,
 } from "lucide-react";
 import type { Role, User } from "@/lib/api";
 import { notificationsApi } from "@/lib/api";
@@ -35,6 +37,7 @@ interface NavItem {
 
 const NAV: NavItem[] = [
   // Renter
+  { href: "/renter", label: "Dashboard", icon: LayoutDashboard, roles: ["renter"] },
   { href: "/browse", label: "Browse Catalog", icon: ShoppingBag, roles: ["renter"] },
   { href: "/my-rentals", label: "My Rentals", icon: FileText, roles: ["renter"] },
 
@@ -42,6 +45,7 @@ const NAV: NavItem[] = [
   { href: "/owner", label: "Owner Dashboard", icon: LayoutDashboard, roles: ["owner"] },
   { href: "/owner/submit", label: "Submit Asset", icon: Diamond, roles: ["owner"] },
   { href: "/owner/payouts", label: "Payouts", icon: Wallet, roles: ["owner"] },
+  { href: "/owner/agreements", label: "Agreements", icon: FileSignature, roles: ["owner"] },
 
   // Inspector
   { href: "/inspector", label: "Inspection Queue", icon: ClipboardCheck, roles: ["inspector"] },
@@ -59,6 +63,8 @@ const NAV: NavItem[] = [
   { href: "/admin/disputes", label: "Disputes", icon: Gavel, roles: ["admin", "super_admin"] },
   { href: "/admin/sanad", label: "Sanad Tracking", icon: FileSignature, roles: ["admin", "super_admin"] },
   { href: "/admin/finance", label: "Financial Overview", icon: Receipt, roles: ["admin", "super_admin"] },
+  { href: "/admin/audit", label: "Audit Logs", icon: ScrollText, roles: ["admin", "super_admin"] },
+  { href: "/admin/integrations", label: "Integrations", icon: Webhook, roles: ["admin", "super_admin"] },
 ];
 
 function roleLabel(role: Role): string {

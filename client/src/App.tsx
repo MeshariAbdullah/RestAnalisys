@@ -9,6 +9,7 @@ import NotificationsPage from "./pages/Notifications";
 import ProfilePage from "./pages/Profile";
 
 // Renter
+import RenterDashboard from "./pages/renter/RenterDashboard";
 import Browse from "./pages/renter/Browse";
 import ItemDetail from "./pages/renter/ItemDetail";
 import LegalCommitmentPage from "./pages/renter/LegalCommitment";
@@ -19,6 +20,7 @@ import OwnerDashboard from "./pages/owner/OwnerDashboard";
 import SubmitAsset from "./pages/owner/SubmitAsset";
 import AssetDetail from "./pages/owner/AssetDetail";
 import Payouts from "./pages/owner/Payouts";
+import Agreements from "./pages/owner/Agreements";
 
 // Inspector
 import InspectorDashboard from "./pages/inspector/InspectorDashboard";
@@ -37,6 +39,8 @@ import UsersPage from "./pages/admin/Users";
 import DisputesPage from "./pages/admin/Disputes";
 import FinancialOverview from "./pages/admin/FinancialOverview";
 import SanadTracking from "./pages/admin/SanadTracking";
+import AuditLogs from "./pages/admin/AuditLogs";
+import IntegrationEvents from "./pages/admin/IntegrationEvents";
 
 export default function App() {
   return (
@@ -55,6 +59,9 @@ export default function App() {
       </Route>
 
       {/* Renter */}
+      <Route path="/renter">
+        <ProtectedRoute roles={["renter"]}><RenterDashboard /></ProtectedRoute>
+      </Route>
       <Route path="/browse">
         <ProtectedRoute roles={["renter"]}><Browse /></ProtectedRoute>
       </Route>
@@ -92,6 +99,9 @@ export default function App() {
       </Route>
       <Route path="/owner/payouts">
         <ProtectedRoute roles={["owner"]}><Payouts /></ProtectedRoute>
+      </Route>
+      <Route path="/owner/agreements">
+        <ProtectedRoute roles={["owner"]}><Agreements /></ProtectedRoute>
       </Route>
 
       {/* Inspector */}
@@ -138,6 +148,12 @@ export default function App() {
       </Route>
       <Route path="/admin/sanad">
         <ProtectedRoute roles={["admin", "super_admin"]}><SanadTracking /></ProtectedRoute>
+      </Route>
+      <Route path="/admin/audit">
+        <ProtectedRoute roles={["admin", "super_admin"]}><AuditLogs /></ProtectedRoute>
+      </Route>
+      <Route path="/admin/integrations">
+        <ProtectedRoute roles={["admin", "super_admin"]}><IntegrationEvents /></ProtectedRoute>
       </Route>
 
       <Route>
