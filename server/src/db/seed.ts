@@ -42,7 +42,7 @@ async function seed() {
   // ── Users ─────────────────────────────────────────────────────────────
   const pass = await bcrypt.hash("Mlr@2024!", 10);
 
-  const [superAdmin, admin, inspector, ops, owner, renter, newRenter] =
+  const [superAdmin, admin, inspector, ops, owner, owner2, renter, newRenter] =
     await db
       .insert(users)
       .values([
@@ -118,6 +118,21 @@ async function seed() {
           riskCategory: "low",
         },
         {
+          email: "owner2@mlr.sa",
+          passwordHash: pass,
+          fullName: "Haya AlRasheed",
+          role: "owner",
+          phoneE164: "+966500000004",
+          nationalId: "1000000008",
+          nafathVerified: true,
+          nafathVerifiedAt: new Date(),
+          kycStatus: "verified",
+          phoneVerified: true,
+          emailVerified: true,
+          trustScore: 88,
+          riskCategory: "low",
+        },
+        {
           email: "renter@mlr.sa",
           passwordHash: pass,
           fullName: "Sara AlOtaibi",
@@ -150,20 +165,34 @@ async function seed() {
       ])
       .returning();
 
-  // ── Owner agreement ───────────────────────────────────────────────────
-  await db.insert(ownerAgreements).values({
-    ownerId: owner.id,
-    version: "1.0",
-    commissionPct: 20,
-    guaranteeAccepted: true,
-    signedAt: new Date(),
-    effectiveFrom: new Date(),
-  });
+  // ── Owner agreements ──────────────────────────────────────────────────
+  await db.insert(ownerAgreements).values([
+    {
+      ownerId: owner.id,
+      version: "1.0",
+      commissionPct: 20,
+      guaranteeAccepted: true,
+      signedAt: new Date(),
+      effectiveFrom: new Date(),
+    },
+    {
+      ownerId: owner2.id,
+      version: "1.0",
+      commissionPct: 20,
+      guaranteeAccepted: true,
+      signedAt: new Date(),
+      effectiveFrom: new Date(),
+    },
+  ]);
 
   // ── Assets ────────────────────────────────────────────────────────────
-  const [asset1, asset2, asset3, asset4, asset5, asset6] = await db
+  const [
+    asset1, asset2, asset3, asset4, asset5, asset6,
+    asset7, asset8, asset9, asset10, asset11, asset12, asset13, asset14,
+  ] = await db
     .insert(assets)
     .values([
+      // --- Owner 1 assets (original) ---
       {
         ownerId: owner.id,
         category: "handbag",
@@ -260,11 +289,132 @@ async function seed() {
         attributesJson: { caseSize: "41mm", dial: "Black" } as object,
         warehouseLocationCode: "KSA-RUH-A1-07",
       },
+      // --- Owner 1: more listed assets ---
+      {
+        ownerId: owner.id,
+        category: "handbag",
+        brand: "Louis Vuitton",
+        model: "Capucines MM",
+        title: "Louis Vuitton Capucines MM — Black Taurillon",
+        description: "Structured silhouette, silver hardware, pristine condition.",
+        ownerDeclaredValueHalalas: sarToHalalas(48000),
+        evaluatedValueHalalas: sarToHalalas(45000),
+        dailyRentalPriceHalalas: sarToHalalas(900),
+        riskCategory: "medium",
+        status: "listed",
+        submissionImagesJson: ["https://picsum.photos/seed/lv_cap1/600/400"] as unknown as object,
+        studioImagesJson: ["https://picsum.photos/seed/lv_cap2/600/400", "https://picsum.photos/seed/lv_cap3/600/400"] as unknown as object,
+        attributesJson: { color: "Black", hardware: "Silver", size: "MM" } as object,
+        warehouseLocationCode: "KSA-RUH-A1-08",
+      },
+      {
+        ownerId: owner.id,
+        category: "accessory",
+        brand: "Hermès",
+        model: "Collier de Chien",
+        title: "Hermès Collier de Chien Bracelet — Rose Gold",
+        description: "Iconic Hermès CDC bracelet in rose gold–plated hardware with black Swift leather.",
+        ownerDeclaredValueHalalas: sarToHalalas(12000),
+        evaluatedValueHalalas: sarToHalalas(11000),
+        dailyRentalPriceHalalas: sarToHalalas(350),
+        riskCategory: "medium",
+        status: "listed",
+        submissionImagesJson: ["https://picsum.photos/seed/hcdc1/600/400"] as unknown as object,
+        studioImagesJson: ["https://picsum.photos/seed/hcdc2/600/400"] as unknown as object,
+        attributesJson: { material: "Swift Leather", hardware: "Rose Gold", size: "S" } as object,
+        warehouseLocationCode: "KSA-RUH-A1-09",
+      },
+      // --- Owner 2 assets ---
+      {
+        ownerId: owner2.id,
+        category: "watch",
+        brand: "Patek Philippe",
+        model: "Nautilus 5711/1A",
+        title: "Patek Philippe Nautilus 5711 — Blue Dial",
+        description: "Discontinued 5711, blue dial, full set with original box and papers.",
+        ownerDeclaredValueHalalas: sarToHalalas(600000),
+        evaluatedValueHalalas: sarToHalalas(580000),
+        dailyRentalPriceHalalas: sarToHalalas(5500),
+        riskCategory: "ultra_high",
+        status: "listed",
+        submissionImagesJson: ["https://picsum.photos/seed/nautilus1/600/400"] as unknown as object,
+        studioImagesJson: ["https://picsum.photos/seed/nautilus2/600/400", "https://picsum.photos/seed/nautilus3/600/400"] as unknown as object,
+        attributesJson: { caseSize: "40mm", dial: "Blue", material: "Steel", movement: "Cal. 26-330 S C" } as object,
+        warehouseLocationCode: "KSA-RUH-B1-01",
+      },
+      {
+        ownerId: owner2.id,
+        category: "handbag",
+        brand: "Dior",
+        model: "Lady Dior Medium",
+        title: "Dior Lady Dior Medium — Pearl Grey Lambskin",
+        description: "Classic Lady Dior in pearl grey with champagne hardware, like new.",
+        ownerDeclaredValueHalalas: sarToHalalas(42000),
+        evaluatedValueHalalas: sarToHalalas(40000),
+        dailyRentalPriceHalalas: sarToHalalas(800),
+        riskCategory: "medium",
+        status: "listed",
+        submissionImagesJson: ["https://picsum.photos/seed/dior1/600/400"] as unknown as object,
+        studioImagesJson: ["https://picsum.photos/seed/dior2/600/400"] as unknown as object,
+        attributesJson: { color: "Pearl Grey", hardware: "Champagne Gold", size: "Medium" } as object,
+        warehouseLocationCode: "KSA-RUH-B1-02",
+      },
+      {
+        ownerId: owner2.id,
+        category: "jewelry",
+        brand: "Cartier",
+        model: "Love Bracelet",
+        title: "Cartier Love Bracelet — 18k Rose Gold",
+        description: "Size 17, complete with screwdriver and box, light wear.",
+        ownerDeclaredValueHalalas: sarToHalalas(38000),
+        evaluatedValueHalalas: sarToHalalas(36000),
+        dailyRentalPriceHalalas: sarToHalalas(700),
+        riskCategory: "high",
+        status: "listed",
+        submissionImagesJson: ["https://picsum.photos/seed/cartier1/600/400"] as unknown as object,
+        studioImagesJson: ["https://picsum.photos/seed/cartier2/600/400"] as unknown as object,
+        attributesJson: { metal: "18k Rose Gold", size: "17", stones: "None" } as object,
+        warehouseLocationCode: "KSA-RUH-B1-03",
+      },
+      {
+        ownerId: owner2.id,
+        category: "dress",
+        brand: "Zuhair Murad",
+        model: "SS 2025 Couture",
+        title: "Zuhair Murad Embellished Cape Gown — Midnight",
+        description: "Cape-sleeve floor-length gown with crystal embellishments, worn once to a gala.",
+        ownerDeclaredValueHalalas: sarToHalalas(72000),
+        evaluatedValueHalalas: sarToHalalas(68000),
+        dailyRentalPriceHalalas: sarToHalalas(2200),
+        riskCategory: "medium",
+        status: "listed",
+        submissionImagesJson: ["https://picsum.photos/seed/zm1/600/400"] as unknown as object,
+        studioImagesJson: ["https://picsum.photos/seed/zm2/600/400"] as unknown as object,
+        attributesJson: { size: "EU 38", color: "Midnight Blue", material: "Silk Tulle" } as object,
+        warehouseLocationCode: "KSA-RUH-B1-04",
+      },
+      {
+        ownerId: owner2.id,
+        category: "accessory",
+        brand: "Chanel",
+        model: "Sunglasses 5414",
+        title: "Chanel Cat-Eye Sunglasses 5414 — Black / Gold",
+        description: "Oversized cat-eye frames with interlocking CC logo on temples. Includes case.",
+        ownerDeclaredValueHalalas: sarToHalalas(5500),
+        evaluatedValueHalalas: sarToHalalas(5000),
+        dailyRentalPriceHalalas: sarToHalalas(200),
+        riskCategory: "low",
+        status: "listed",
+        submissionImagesJson: ["https://picsum.photos/seed/csun1/600/400"] as unknown as object,
+        studioImagesJson: ["https://picsum.photos/seed/csun2/600/400"] as unknown as object,
+        attributesJson: { color: "Black / Gold", lens: "Grey Gradient", uv: "UV400" } as object,
+        warehouseLocationCode: "KSA-RUH-B1-05",
+      },
     ])
     .returning();
 
   // ── Intake inspections for listed assets ─────────────────────────────
-  for (const asset of [asset1, asset2, asset3, asset4]) {
+  for (const asset of [asset1, asset2, asset3, asset4, asset7, asset8, asset9, asset10, asset11, asset12, asset13, asset14]) {
     await db.insert(inspections).values({
       assetId: asset.id,
       inspectorId: inspector.id,
@@ -697,12 +847,13 @@ async function seed() {
 
   console.log("✅ Seed complete.");
   console.log("\nDemo credentials (password for all: Mlr@2024!):");
-  console.log("  super@mlr.sa     (super_admin)");
-  console.log("  admin@mlr.sa     (admin)");
-  console.log("  inspector@mlr.sa (inspector)");
-  console.log("  ops@mlr.sa       (operations)");
-  console.log("  owner@mlr.sa     (owner)");
-  console.log("  renter@mlr.sa    (renter - trusted)");
+  console.log("  super@mlr.sa      (super_admin)");
+  console.log("  admin@mlr.sa      (admin)");
+  console.log("  inspector@mlr.sa  (inspector)");
+  console.log("  ops@mlr.sa        (operations)");
+  console.log("  owner@mlr.sa      (owner - Nouf AlSaud)");
+  console.log("  owner2@mlr.sa     (owner - Haya AlRasheed)");
+  console.log("  renter@mlr.sa     (renter - trusted)");
   console.log("  new.renter@mlr.sa (renter - new, 150% commitment)");
 }
 
