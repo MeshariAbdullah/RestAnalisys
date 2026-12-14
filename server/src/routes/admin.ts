@@ -337,4 +337,62 @@ router.get(
   })
 );
 
+// ── System status overview ────────────────────────────────────────────────
+router.get(
+  "/system-status",
+  authenticate,
+  requirePermission("system.audit"),
+  asyncHandler(async (_req, res) => {
+    const usersByRole = await db.execute(sql`
+      select role, count(*)::int as count from users group by role order by count desc
+    `);
+
+    const assetsByStatus = await db.execute(sql`
+      select status, count(*)::int as count from assets group by status order by count desc
+    `);
+
+    const rentalsByStatus = await db.execute(sql`
+      select status, count(*)::int as count from rentals group by status order by count desc
+    `);
+
+    const [recentErrors] = await db
+      .select({ count: sql<number>`count(*)` })
+      .from(integrationEvents)
+      .where(and(
+        eq(integrationEvents.processed, false),
+        sql`error is not null`
+      ));
+
+    const [unprocessedEvents] = await db
+      .select({ count: sql<number>`count(*)` })
+      .from(integrationEvents)
+      .where(eq(integrationEvents.processed, false));
+
+    const [recentAudits] = await db
+      .select({ count: sql<number>`count(*)` })
+      .from(auditLogs)
+      .where(gte(auditLogs.createdAt, new Date(Date.now() - 24 * 60 * 60 * 1000)));
+
+    res.json({
+      integrations: {
+        nafath: { configured: !!process.env.NAFATH_API_KEY, mode: process.env.NAFATH_API_KEY ? "live" : "dev_stub" },
+        nafith: { configured: !!process.env.NAFITH_API_KEY, mode: process.env.NAFITH_API_KEY ? "live" : "dev_stub" },
+        paymentGateway: { configured: !!process.env.PAYMENT_GATEWAY_API_KEY, mode: process.env.PAYMENT_GATEWAY_API_KEY ? "live" : "dev_stub" },
+        zatca: { configured: !!process.env.ZATCA_API_KEY, mode: process.env.ZATCA_API_KEY ? "live" : "dev_stub" },
+      },
+      counts: {
+        usersByRole: usersByRole.rows ?? [],
+        assetsByStatus: assetsByStatus.rows ?? [],
+        rentalsByStatus: rentalsByStatus.rows ?? [],
+      },
+      health: {
+        integrationErrorCount: Number(recentErrors?.count ?? 0),
+        unprocessedEventCount: Number(unprocessedEvents?.count ?? 0),
+        auditLogsLast24h: Number(recentAudits?.count ?? 0),
+      },
+      timestamp: new Date().toISOString(),
+    });
+  })
+);
+
 export default router;

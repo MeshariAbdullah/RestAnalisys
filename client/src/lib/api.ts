@@ -639,6 +639,21 @@ export const adminApi = {
     request<Record<string, unknown>>(`/admin/integration-events/${id}/reprocess`, {
       method: "POST",
     }),
+  systemStatus: () =>
+    request<{
+      integrations: Record<string, { configured: boolean; mode: string }>;
+      counts: {
+        usersByRole: Array<{ role: string; count: number }>;
+        assetsByStatus: Array<{ status: string; count: number }>;
+        rentalsByStatus: Array<{ status: string; count: number }>;
+      };
+      health: {
+        integrationErrorCount: number;
+        unprocessedEventCount: number;
+        auditLogsLast24h: number;
+      };
+      timestamp: string;
+    }>("/admin/system-status"),
 };
 
 export interface Notification {

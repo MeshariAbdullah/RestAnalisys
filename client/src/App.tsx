@@ -44,6 +44,7 @@ import FinancialOverview from "./pages/admin/FinancialOverview";
 import SanadTracking from "./pages/admin/SanadTracking";
 import AuditLogs from "./pages/admin/AuditLogs";
 import IntegrationEvents from "./pages/admin/IntegrationEvents";
+import SystemStatus from "./pages/admin/SystemStatus";
 
 export default function App() {
   return (
@@ -170,6 +171,9 @@ export default function App() {
       </Route>
       <Route path="/admin/integrations">
         <ProtectedRoute roles={["admin", "super_admin"]}><IntegrationEvents /></ProtectedRoute>
+      </Route>
+      <Route path="/admin/system">
+        <ProtectedRoute roles={["admin", "super_admin"]}><SystemStatus /></ProtectedRoute>
       </Route>
 
       <Route>

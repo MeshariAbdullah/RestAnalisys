@@ -67,6 +67,7 @@ const NAV: NavItem[] = [
   { href: "/admin/finance", label: "Financial Overview", icon: Receipt, roles: ["admin", "super_admin"] },
   { href: "/admin/audit", label: "Audit Logs", icon: ScrollText, roles: ["admin", "super_admin"] },
   { href: "/admin/integrations", label: "Integrations", icon: Webhook, roles: ["admin", "super_admin"] },
+  { href: "/admin/system", label: "System Status", icon: Shield, roles: ["admin", "super_admin"] },
 ];
 
 function roleLabel(role: Role): string {
