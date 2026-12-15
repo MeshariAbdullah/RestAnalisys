@@ -19,9 +19,12 @@ import {
   Diamond,
   Wallet,
   FileSignature,
+  ScrollText,
+  User as UserIcon,
 } from "lucide-react";
 import type { Role, User } from "@/lib/api";
 import { clearSession, getCurrentUser } from "@/lib/auth";
+import NotificationBell from "./NotificationBell";
 
 interface NavItem {
   href: string;
@@ -56,6 +59,7 @@ const NAV: NavItem[] = [
   { href: "/admin/disputes", label: "Disputes", icon: Gavel, roles: ["admin", "super_admin"] },
   { href: "/admin/sanad", label: "Sanad Tracking", icon: FileSignature, roles: ["admin", "super_admin"] },
   { href: "/admin/finance", label: "Financial Overview", icon: Receipt, roles: ["admin", "super_admin"] },
+  { href: "/admin/audit", label: "Audit Logs", icon: ScrollText, roles: ["admin", "super_admin"] },
 ];
 
 function roleLabel(role: Role): string {
@@ -130,6 +134,24 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           })}
         </nav>
 
+        {user && (
+          <div className="px-2 pb-1">
+            <Link href="/profile">
+              <a
+                className={cn(
+                  "flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-colors",
+                  location === "/profile"
+                    ? "bg-amber-500 text-neutral-950 font-medium"
+                    : "text-neutral-300 hover:bg-neutral-800 hover:text-white"
+                )}
+              >
+                <UserIcon className="w-5 h-5 shrink-0" />
+                {sidebarOpen && <span>Profile</span>}
+              </a>
+            </Link>
+          </div>
+        )}
+
         <div className="p-3 border-t border-neutral-800">
           {sidebarOpen ? (
             <div className="flex items-center gap-3">
@@ -162,7 +184,12 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         </div>
       </aside>
 
-      <main className="flex-1 overflow-auto">{children}</main>
+      <div className="flex-1 flex flex-col overflow-hidden">
+        <header className="h-14 border-b border-neutral-200 bg-white flex items-center justify-end px-6 shrink-0">
+          <NotificationBell />
+        </header>
+        <main className="flex-1 overflow-auto">{children}</main>
+      </div>
     </div>
   );
 }

@@ -11,6 +11,7 @@
  *   /api/disputes     — dispute creation + resolution
  *   /api/operations   — shipments, inventory, alerts
  *   /api/admin        — KPIs, risk monitoring, user management
+ *   /api/notifications — user notifications
  */
 
 import express from "express";
