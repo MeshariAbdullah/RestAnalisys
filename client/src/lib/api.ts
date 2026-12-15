@@ -223,6 +223,29 @@ export interface RentalQuote {
   totalPayableHalalas: number;
 }
 
+export interface AuditLog {
+  id: number;
+  actorUserId: number | null;
+  actorRole: string | null;
+  action: string;
+  entityType: string;
+  entityId: number | null;
+  beforeJson: unknown;
+  afterJson: unknown;
+  ip: string | null;
+  userAgent: string | null;
+  createdAt: string;
+  actorName: string | null;
+  actorEmail: string | null;
+}
+
+export interface AuditLogResponse {
+  items: AuditLog[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
 export interface AdminKPIs {
   users: number;
   listedAssets: number;
@@ -258,6 +281,13 @@ export const authApi = {
     request<{ transactionId: string; status: string }>("/auth/nafath/initiate", {
       method: "POST",
       body: JSON.stringify({ nationalId }),
+    }),
+  profile: () =>
+    request<User & { nafathVerifiedAt?: string; createdAt: string }>("/auth/profile"),
+  updateProfile: (data: { fullName?: string; phoneE164?: string }) =>
+    request<User & { nafathVerifiedAt?: string; createdAt: string }>("/auth/profile", {
+      method: "PATCH",
+      body: JSON.stringify(data),
     }),
 };
 
@@ -578,6 +608,14 @@ export const adminApi = {
     }),
   recentRiskDecisions: () =>
     request<Array<Record<string, unknown>>>("/admin/risk/recent"),
+  auditLogs: (params?: { entityType?: string; action?: string; limit?: number; offset?: number }) => {
+    const qs = new URLSearchParams();
+    if (params?.entityType) qs.set("entityType", params.entityType);
+    if (params?.action) qs.set("action", params.action);
+    if (params?.limit) qs.set("limit", String(params.limit));
+    if (params?.offset) qs.set("offset", String(params.offset));
+    return request<AuditLogResponse>(`/admin/audit-logs?${qs}`);
+  },
 };
 
 export const healthApi = {
