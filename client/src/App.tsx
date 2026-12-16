@@ -28,6 +28,7 @@ import OpsDashboard from "./pages/ops/OpsDashboard";
 import Shipments from "./pages/ops/Shipments";
 import Inventory from "./pages/ops/Inventory";
 import AlertsPage from "./pages/ops/Alerts";
+import OpsRentals from "./pages/ops/Rentals";
 
 // Admin
 import AdminDashboard from "./pages/admin/AdminDashboard";
@@ -113,6 +114,9 @@ export default function App() {
       </Route>
       <Route path="/ops/inventory">
         <ProtectedRoute roles={["operations"]}><Inventory /></ProtectedRoute>
+      </Route>
+      <Route path="/ops/rentals">
+        <ProtectedRoute roles={["operations"]}><OpsRentals /></ProtectedRoute>
       </Route>
       <Route path="/ops/alerts">
         <ProtectedRoute roles={["operations"]}><AlertsPage /></ProtectedRoute>

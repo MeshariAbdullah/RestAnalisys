@@ -210,14 +210,17 @@ router.get(
         brand: assets.brand,
         category: assets.category,
         ownerDeclaredValueHalalas: assets.ownerDeclaredValueHalalas,
+        evaluatedValueHalalas: assets.evaluatedValueHalalas,
+        dailyRentalPriceHalalas: assets.dailyRentalPriceHalalas,
         submissionImagesJson: assets.submissionImagesJson,
+        status: assets.status,
         createdAt: assets.createdAt,
         ownerId: assets.ownerId,
         ownerName: users.fullName,
       })
       .from(assets)
       .leftJoin(users, eq(assets.ownerId, users.id))
-      .where(eq(assets.status, "pending_approval"))
+      .where(inArray(assets.status, ["pending_approval", "ready_for_listing"]))
       .orderBy(asc(assets.createdAt));
     res.json(rows);
   })
