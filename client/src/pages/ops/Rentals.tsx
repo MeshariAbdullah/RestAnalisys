@@ -7,10 +7,18 @@ import {
   RotateCcw,
   ChevronDown,
   ChevronUp,
+  Lock,
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { rentalsApi, formatSar, type Rental } from "@/lib/api";
 
 const STATUS_COLORS: Record<string, string> = {
@@ -25,10 +33,13 @@ const STATUS_COLORS: Record<string, string> = {
   cancelled: "bg-neutral-200 text-neutral-600",
 };
 
+type CloseOutcome = "clean" | "penalty" | "major_damage" | "loss";
+
 const ACTION_MAP: Record<string, { label: string; action: string; icon: typeof Truck }> = {
   confirmed: { label: "Mark Fulfilled", action: "fulfill", icon: Package },
   out_for_delivery: { label: "Mark Delivered", action: "delivered", icon: CheckCircle },
   active: { label: "Mark Returned", action: "returned", icon: RotateCcw },
+  under_inspection: { label: "Close Rental", action: "close", icon: Lock },
 };
 
 export default function OpsRentals() {
@@ -36,6 +47,9 @@ export default function OpsRentals() {
   const [expandedId, setExpandedId] = useState<number | null>(null);
   const [acting, setActing] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [closingId, setClosingId] = useState<number | null>(null);
+  const [closeOutcome, setCloseOutcome] = useState<CloseOutcome>("clean");
+  const [penaltySar, setPenaltySar] = useState("");
 
   const { data, isLoading } = useQuery({
     queryKey: ["all-rentals"],
@@ -43,6 +57,10 @@ export default function OpsRentals() {
   });
 
   async function handleAction(rental: Rental, action: string) {
+    if (action === "close") {
+      setClosingId(closingId === rental.id ? null : rental.id);
+      return;
+    }
     setActing(rental.id);
     setError(null);
     try {
@@ -52,6 +70,26 @@ export default function OpsRentals() {
       await qc.invalidateQueries({ queryKey: ["all-rentals"] });
     } catch (err) {
       setError((err as Error).message ?? "Action failed");
+    } finally {
+      setActing(null);
+    }
+  }
+
+  async function handleClose(rental: Rental) {
+    setActing(rental.id);
+    setError(null);
+    try {
+      const penaltyHalalas =
+        closeOutcome !== "clean" && penaltySar
+          ? Math.round(Number(penaltySar) * 100)
+          : undefined;
+      await rentalsApi.close(rental.id, closeOutcome, penaltyHalalas);
+      setClosingId(null);
+      setCloseOutcome("clean");
+      setPenaltySar("");
+      await qc.invalidateQueries({ queryKey: ["all-rentals"] });
+    } catch (err) {
+      setError((err as Error).message ?? "Close failed");
     } finally {
       setActing(null);
     }
@@ -99,31 +137,80 @@ export default function OpsRentals() {
                   const Icon = act.icon;
                   return (
                     <Card key={r.id} className="border-amber-200">
-                      <CardContent className="p-5 flex items-center gap-4">
-                        <div className="flex-1 min-w-0">
-                          <p className="font-mono text-xs text-neutral-500">
-                            {r.reference}
-                          </p>
-                          <p className="font-semibold mt-0.5">
-                            {r.startDate} → {r.endDate}
-                          </p>
-                          <div className="flex items-center gap-2 mt-2">
-                            <Badge className={`border-0 ${STATUS_COLORS[r.status] ?? "bg-neutral-200"}`}>
-                              {r.status.replace(/_/g, " ")}
-                            </Badge>
-                            <span className="text-xs text-neutral-500">
-                              {formatSar(r.totalPayableHalalas)}
-                            </span>
+                      <CardContent className="p-5">
+                        <div className="flex items-center gap-4">
+                          <div className="flex-1 min-w-0">
+                            <p className="font-mono text-xs text-neutral-500">
+                              {r.reference}
+                            </p>
+                            <p className="font-semibold mt-0.5">
+                              {r.startDate} → {r.endDate}
+                            </p>
+                            <div className="flex items-center gap-2 mt-2">
+                              <Badge className={`border-0 ${STATUS_COLORS[r.status] ?? "bg-neutral-200"}`}>
+                                {r.status.replace(/_/g, " ")}
+                              </Badge>
+                              <span className="text-xs text-neutral-500">
+                                {formatSar(r.totalPayableHalalas)}
+                              </span>
+                            </div>
                           </div>
+                          <Button
+                            onClick={() => handleAction(r, act.action)}
+                            disabled={acting === r.id}
+                            className="bg-amber-500 text-neutral-950 hover:bg-amber-400"
+                          >
+                            <Icon className="w-4 h-4 mr-1.5" />
+                            {acting === r.id ? "Processing…" : act.label}
+                          </Button>
                         </div>
-                        <Button
-                          onClick={() => handleAction(r, act.action)}
-                          disabled={acting === r.id}
-                          className="bg-amber-500 text-neutral-950 hover:bg-amber-400"
-                        >
-                          <Icon className="w-4 h-4 mr-1.5" />
-                          {acting === r.id ? "Processing…" : act.label}
-                        </Button>
+                        {closingId === r.id && (
+                          <div className="mt-4 pt-4 border-t space-y-3">
+                            <p className="text-sm font-medium">Close rental outcome</p>
+                            <Select
+                              value={closeOutcome}
+                              onValueChange={(v) => setCloseOutcome(v as CloseOutcome)}
+                            >
+                              <SelectTrigger>
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="clean">Clean — no issues</SelectItem>
+                                <SelectItem value="penalty">Penalty — minor damage / late</SelectItem>
+                                <SelectItem value="major_damage">Major damage</SelectItem>
+                                <SelectItem value="loss">Loss — asset not returned</SelectItem>
+                              </SelectContent>
+                            </Select>
+                            {closeOutcome !== "clean" && (
+                              <div>
+                                <label className="text-xs text-neutral-500">Penalty amount (SAR)</label>
+                                <input
+                                  type="number"
+                                  min="0"
+                                  value={penaltySar}
+                                  onChange={(e) => setPenaltySar(e.target.value)}
+                                  className="mt-1 w-full border rounded px-3 py-2 text-sm"
+                                  placeholder="0.00"
+                                />
+                              </div>
+                            )}
+                            <div className="flex gap-2">
+                              <Button
+                                onClick={() => handleClose(r)}
+                                disabled={acting === r.id}
+                                className="bg-neutral-900 hover:bg-neutral-800"
+                              >
+                                {acting === r.id ? "Closing…" : "Confirm close"}
+                              </Button>
+                              <Button
+                                variant="outline"
+                                onClick={() => setClosingId(null)}
+                              >
+                                Cancel
+                              </Button>
+                            </div>
+                          </div>
+                        )}
                       </CardContent>
                     </Card>
                   );

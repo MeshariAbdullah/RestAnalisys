@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Gavel } from "lucide-react";
+import { Gavel, Search } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -13,6 +13,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { disputesApi, type Dispute } from "@/lib/api";
+import { getCurrentUser } from "@/lib/auth";
 
 type Resolution =
   | "resolved_for_renter"
@@ -41,6 +42,18 @@ export default function DisputesPage() {
     queryKey: ["disputes"],
     queryFn: () => disputesApi.list(),
   });
+
+  async function investigate(id: number) {
+    setError(null);
+    const user = getCurrentUser();
+    if (!user) return;
+    try {
+      await disputesApi.assign(id, user.id);
+      await qc.invalidateQueries({ queryKey: ["disputes"] });
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  }
 
   async function resolve(id: number) {
     setError(null);
@@ -94,20 +107,32 @@ export default function DisputesPage() {
                       {new Date(d.openedAt).toLocaleDateString()}
                     </p>
                   </div>
-                  {d.status !== "resolved_for_renter" &&
-                    d.status !== "resolved_for_platform" &&
-                    d.status !== "resolved_for_owner" &&
-                    d.status !== "escalated_to_legal" && (
+                  <div className="flex gap-2 shrink-0">
+                    {d.status === "open" && (
                       <Button
                         size="sm"
-                        onClick={() =>
-                          setOpenId(openId === d.id ? null : d.id)
-                        }
-                        className="bg-neutral-900 hover:bg-neutral-800"
+                        variant="outline"
+                        onClick={() => investigate(d.id)}
                       >
-                        Resolve
+                        <Search className="w-3.5 h-3.5 mr-1" />
+                        Investigate
                       </Button>
                     )}
+                    {d.status !== "resolved_for_renter" &&
+                      d.status !== "resolved_for_platform" &&
+                      d.status !== "resolved_for_owner" &&
+                      d.status !== "escalated_to_legal" && (
+                        <Button
+                          size="sm"
+                          onClick={() =>
+                            setOpenId(openId === d.id ? null : d.id)
+                          }
+                          className="bg-neutral-900 hover:bg-neutral-800"
+                        >
+                          Resolve
+                        </Button>
+                      )}
+                  </div>
                 </div>
 
                 {openId === d.id && (
