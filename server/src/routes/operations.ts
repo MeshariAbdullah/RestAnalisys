@@ -195,6 +195,29 @@ router.get(
 );
 
 router.post(
+  "/alerts/:id/acknowledge",
+  authenticate,
+  requirePermission("operations.update"),
+  asyncHandler(async (req: AuthedRequest, res) => {
+    const id = Number(req.params.id);
+    const [updated] = await db
+      .update(operationalAlerts)
+      .set({ status: "acknowledged" })
+      .where(eq(operationalAlerts.id, id))
+      .returning();
+    if (!updated) throw new NotFoundError("Alert");
+    await recordAudit({
+      req,
+      action: "ops.alert_acknowledge",
+      entityType: "operational_alert",
+      entityId: id,
+      after: updated,
+    });
+    res.json(updated);
+  })
+);
+
+router.post(
   "/alerts/:id/resolve",
   authenticate,
   requirePermission("operations.update"),
