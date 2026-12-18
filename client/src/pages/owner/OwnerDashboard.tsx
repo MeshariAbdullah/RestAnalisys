@@ -8,9 +8,10 @@ import { Badge } from "@/components/ui/badge";
 import { assetsApi, paymentsApi, formatSar, type Asset } from "@/lib/api";
 
 function statusColor(s: string): string {
-  if (s === "listed" || s === "rented_out") return "bg-green-100 text-green-700";
-  if (s.startsWith("pending")) return "bg-amber-100 text-amber-800";
-  if (s === "rejected" || s === "withdrawn") return "bg-red-100 text-red-700";
+  if (s === "listed" || s === "rented_out" || s === "completed") return "bg-green-100 text-green-700";
+  if (s === "inspection_reported") return "bg-blue-100 text-blue-700";
+  if (s.startsWith("pending") || s === "awaiting_shipment" || s === "in_inspection" || s === "ready_for_listing" || s === "returned_under_inspection") return "bg-amber-100 text-amber-800";
+  if (s === "rejected" || s === "withdrawn" || s === "owner_rejected_valuation" || s === "lost_or_destroyed") return "bg-red-100 text-red-700";
   return "bg-neutral-200 text-neutral-700";
 }
 
