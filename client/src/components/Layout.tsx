@@ -19,9 +19,13 @@ import {
   Diamond,
   Wallet,
   FileSignature,
+  User as UserIcon,
+  ScrollText,
+  Home,
 } from "lucide-react";
 import type { Role, User } from "@/lib/api";
 import { clearSession, getCurrentUser } from "@/lib/auth";
+import NotificationBell from "./NotificationBell";
 
 interface NavItem {
   href: string;
@@ -32,6 +36,7 @@ interface NavItem {
 
 const NAV: NavItem[] = [
   // Renter
+  { href: "/renter", label: "Dashboard", icon: Home, roles: ["renter"] },
   { href: "/browse", label: "Browse Catalog", icon: ShoppingBag, roles: ["renter"] },
   { href: "/my-rentals", label: "My Rentals", icon: FileText, roles: ["renter"] },
 
@@ -56,6 +61,7 @@ const NAV: NavItem[] = [
   { href: "/admin/disputes", label: "Disputes", icon: Gavel, roles: ["admin", "super_admin"] },
   { href: "/admin/sanad", label: "Sanad Tracking", icon: FileSignature, roles: ["admin", "super_admin"] },
   { href: "/admin/finance", label: "Financial Overview", icon: Receipt, roles: ["admin", "super_admin"] },
+  { href: "/admin/audit", label: "Audit Log", icon: ScrollText, roles: ["admin", "super_admin"] },
 ];
 
 function roleLabel(role: Role): string {
@@ -142,6 +148,14 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                   {user ? roleLabel(user.role) : ""}
                 </p>
               </div>
+              <Link href="/profile">
+                <a
+                  className="p-1.5 rounded hover:bg-neutral-800 transition-colors text-neutral-400 hover:text-white"
+                  title="Profile"
+                >
+                  <UserIcon className="w-4 h-4" />
+                </a>
+              </Link>
               <button
                 onClick={handleLogout}
                 className="p-1.5 rounded hover:bg-neutral-800 transition-colors text-neutral-400 hover:text-white"
@@ -151,18 +165,33 @@ export default function Layout({ children }: { children: React.ReactNode }) {
               </button>
             </div>
           ) : (
-            <button
-              onClick={handleLogout}
-              className="w-full flex justify-center p-2 rounded hover:bg-neutral-800 transition-colors text-neutral-400"
-              title="Logout"
-            >
-              <LogOut className="w-4 h-4" />
-            </button>
+            <div className="flex flex-col gap-1">
+              <Link href="/profile">
+                <a
+                  className="w-full flex justify-center p-2 rounded hover:bg-neutral-800 transition-colors text-neutral-400"
+                  title="Profile"
+                >
+                  <UserIcon className="w-4 h-4" />
+                </a>
+              </Link>
+              <button
+                onClick={handleLogout}
+                className="w-full flex justify-center p-2 rounded hover:bg-neutral-800 transition-colors text-neutral-400"
+                title="Logout"
+              >
+                <LogOut className="w-4 h-4" />
+              </button>
+            </div>
           )}
         </div>
       </aside>
 
-      <main className="flex-1 overflow-auto">{children}</main>
+      <main className="flex-1 overflow-auto">
+        <div className="flex justify-end px-6 py-3 border-b border-neutral-100 bg-white sticky top-0 z-40">
+          <NotificationBell />
+        </div>
+        {children}
+      </main>
     </div>
   );
 }

@@ -52,27 +52,67 @@ export function getSeverityLabel(severity: string) {
 
 export function getStatusLabel(status: string) {
   const labels: Record<string, string> = {
-    uploaded: "تم الرفع",
-    extracting_frames: "استخراج الإطارات",
-    analyzing_gpt: "تحليل GPT-4o",
-    analyzing_gemini: "تحليل Gemini",
-    saving_results: "حفظ النتائج",
-    done: "مكتمل",
-    error: "خطأ",
-    queued: "في الانتظار",
+    pending_approval: "Pending Approval",
+    rejected: "Rejected",
+    awaiting_shipment: "Awaiting Shipment",
+    in_inspection: "In Inspection",
+    inspection_reported: "Inspection Complete",
+    owner_rejected_valuation: "Valuation Rejected",
+    ready_for_listing: "Ready to List",
+    listed: "Listed",
+    reserved: "Reserved",
+    rented_out: "Rented Out",
+    returned_under_inspection: "Return Inspection",
+    completed: "Completed",
+    withdrawn: "Withdrawn",
+    lost_or_destroyed: "Lost / Destroyed",
+    pending_risk_review: "Risk Review",
+    pending_legal_signing: "Awaiting Signature",
+    pending_payment: "Awaiting Payment",
+    confirmed: "Confirmed",
+    out_for_delivery: "Out for Delivery",
+    active: "Active",
+    return_in_transit: "Return in Transit",
+    under_inspection: "Under Inspection",
+    closed: "Closed",
+    closed_with_penalty: "Closed (Penalty)",
+    in_dispute: "In Dispute",
+    enforcement: "Enforcement",
+    cancelled: "Cancelled",
+    open: "Open",
+    investigating: "Investigating",
+    resolved_for_renter: "Resolved (Renter)",
+    resolved_for_platform: "Resolved (Platform)",
+    resolved_for_owner: "Resolved (Owner)",
+    escalated_to_legal: "Legal Escalation",
   };
-  return labels[status] ?? status;
+  return labels[status] ?? status.replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase());
 }
 
 export function getStatusIcon(status: string) {
   switch (status) {
-    case "done": return "✅";
-    case "error": return "❌";
-    case "uploaded": return "📤";
-    case "extracting_frames": return "🎞️";
-    case "analyzing_gpt": return "🤖";
-    case "analyzing_gemini": return "💎";
-    case "saving_results": return "💾";
-    default: return "⏳";
+    case "listed":
+    case "ready_for_listing": return "🏷️";
+    case "active":
+    case "rented_out": return "✅";
+    case "closed":
+    case "completed": return "🎉";
+    case "cancelled":
+    case "rejected": return "❌";
+    case "pending_approval":
+    case "pending_risk_review":
+    case "pending_legal_signing":
+    case "pending_payment": return "⏳";
+    case "in_inspection":
+    case "under_inspection":
+    case "returned_under_inspection":
+    case "inspection_reported": return "🔍";
+    case "out_for_delivery":
+    case "return_in_transit": return "🚚";
+    case "in_dispute":
+    case "enforcement": return "⚠️";
+    case "lost_or_destroyed": return "💔";
+    case "withdrawn": return "📦";
+    default: return "📋";
   }
 }

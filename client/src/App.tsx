@@ -5,8 +5,10 @@ import ProtectedRoute from "./components/ProtectedRoute";
 import Landing from "./pages/Landing";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
+import Profile from "./pages/Profile";
 
 // Renter
+import RenterDashboard from "./pages/renter/RenterDashboard";
 import Browse from "./pages/renter/Browse";
 import ItemDetail from "./pages/renter/ItemDetail";
 import LegalCommitmentPage from "./pages/renter/LegalCommitment";
@@ -35,6 +37,7 @@ import UsersPage from "./pages/admin/Users";
 import DisputesPage from "./pages/admin/Disputes";
 import FinancialOverview from "./pages/admin/FinancialOverview";
 import SanadTracking from "./pages/admin/SanadTracking";
+import AuditLog from "./pages/admin/AuditLog";
 
 export default function App() {
   return (
@@ -45,6 +48,9 @@ export default function App() {
       <Route path="/register" component={Register} />
 
       {/* Renter */}
+      <Route path="/renter">
+        <ProtectedRoute roles={["renter"]}><RenterDashboard /></ProtectedRoute>
+      </Route>
       <Route path="/browse">
         <ProtectedRoute roles={["renter"]}><Browse /></ProtectedRoute>
       </Route>
@@ -128,6 +134,14 @@ export default function App() {
       </Route>
       <Route path="/admin/sanad">
         <ProtectedRoute roles={["admin", "super_admin"]}><SanadTracking /></ProtectedRoute>
+      </Route>
+      <Route path="/admin/audit">
+        <ProtectedRoute roles={["admin", "super_admin"]}><AuditLog /></ProtectedRoute>
+      </Route>
+
+      {/* Profile (all authenticated users) */}
+      <Route path="/profile">
+        <ProtectedRoute><Profile /></ProtectedRoute>
       </Route>
 
       <Route>

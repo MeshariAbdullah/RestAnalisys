@@ -56,6 +56,7 @@ import { computeRiskDecision, RiskFeatures } from "../services/riskEngine.js";
 import { generateLegalCommitment } from "../services/legalService.js";
 import { issueSanad } from "../services/nafithService.js";
 import { recordAudit } from "../services/auditService.js";
+import { notifyRentalStatusChange } from "../services/notificationService.js";
 
 const router = Router();
 
@@ -94,12 +95,25 @@ async function buildRiskFeatures(userId: number, assetValueHalalas: number): Pro
     Math.floor((Date.now() - new Date(user.createdAt).getTime()) / (1000 * 60 * 60 * 24))
   );
 
+  const lateReturnStats = await db
+    .select({
+      count: sql<number>`count(*)`,
+    })
+    .from(rentals)
+    .where(
+      and(
+        eq(rentals.renterId, userId),
+        sql`${rentals.returnedAt} > (${rentals.endDate}::date + interval '1 day')`
+      )
+    );
+  const lateReturnCount = Number(lateReturnStats[0]?.count ?? 0);
+
   return {
     accountAgeDays,
     completedRentals: Number(row.completed ?? 0),
     disputedRentals: Number(row.disputed ?? 0),
     cancelledRentals: Number(row.cancelled ?? 0),
-    lateReturns: 0, // TODO: derive from return inspections vs end_date
+    lateReturns: lateReturnCount,
     nafathVerified: user.nafathVerified,
     kycVerified: user.kycStatus === "verified",
     phoneVerified: user.phoneVerified,
@@ -401,6 +415,8 @@ router.post(
       after: updated,
     });
 
+    notifyRentalStatusChange({ ...updated, ownerId: rental.ownerId });
+
     res.json(updated);
   })
 );
@@ -441,6 +457,8 @@ router.post(
       after: updated,
     });
 
+    notifyRentalStatusChange({ ...updated, ownerId: rental.ownerId });
+
     res.json(updated);
   })
 );
@@ -476,6 +494,8 @@ router.post(
       entityId: id,
       after: updated,
     });
+
+    notifyRentalStatusChange({ ...updated, ownerId: rental.ownerId });
 
     res.json(updated);
   })
@@ -516,6 +536,7 @@ router.post(
         entityId: id,
         after: updated,
       });
+      notifyRentalStatusChange({ ...updated, ownerId: rental.ownerId });
       return res.json(updated);
     }
 
@@ -547,6 +568,7 @@ router.post(
         entityId: id,
         after: { updated, penaltyHalalas },
       });
+      notifyRentalStatusChange({ ...updated, ownerId: rental.ownerId });
       return res.json(updated);
     }
 
@@ -581,6 +603,8 @@ router.post(
       entityId: id,
       after: { updated, outcome },
     });
+
+    notifyRentalStatusChange({ ...updated, ownerId: rental.ownerId });
 
     res.json(updated);
   })
@@ -627,6 +651,8 @@ router.post(
       entityId: id,
       after: updated,
     });
+
+    notifyRentalStatusChange({ ...updated, ownerId: rental.ownerId });
 
     res.json(updated);
   })
