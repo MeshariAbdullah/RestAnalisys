@@ -5,6 +5,7 @@ import ProtectedRoute from "./components/ProtectedRoute";
 import Landing from "./pages/Landing";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
+import NafathVerification from "./pages/NafathVerification";
 
 // Renter
 import Browse from "./pages/renter/Browse";
@@ -64,6 +65,13 @@ export default function App() {
       </Route>
       <Route path="/my-rentals">
         <ProtectedRoute roles={["renter"]}><MyRentals /></ProtectedRoute>
+      </Route>
+
+      {/* Shared: Nafath verification (all authenticated roles) */}
+      <Route path="/nafath">
+        <ProtectedRoute roles={["renter", "owner", "inspector", "operations", "admin", "super_admin"]}>
+          <NafathVerification />
+        </ProtectedRoute>
       </Route>
 
       {/* Owner */}

@@ -21,6 +21,7 @@ import {
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { NotFoundError, LegalStateError } from "../utils/errors.js";
 import { recordAudit } from "../services/auditService.js";
+import { PaginationSchema, paginationMeta } from "../utils/pagination.js";
 
 const router = Router();
 
@@ -70,13 +71,17 @@ router.get(
   "/shipments",
   authenticate,
   requirePermission("operations.read"),
-  asyncHandler(async (_req, res) => {
+  asyncHandler(async (req, res) => {
+    const { page, limit } = PaginationSchema.parse(req.query);
+    const offset = (page - 1) * limit;
+    const [{ count: total }] = await db.select({ count: sql<number>`count(*)` }).from(shipments);
     const rows = await db
       .select()
       .from(shipments)
       .orderBy(desc(shipments.createdAt))
-      .limit(200);
-    res.json(rows);
+      .limit(limit)
+      .offset(offset);
+    res.json({ items: rows, pagination: paginationMeta(page, limit, Number(total)) });
   })
 );
 
@@ -146,7 +151,10 @@ router.get(
   "/inventory",
   authenticate,
   requirePermission("operations.read"),
-  asyncHandler(async (_req, res) => {
+  asyncHandler(async (req, res) => {
+    const { page, limit } = PaginationSchema.parse(req.query);
+    const offset = (page - 1) * limit;
+    const [{ count: total }] = await db.select({ count: sql<number>`count(*)` }).from(assets);
     const rows = await db
       .select({
         id: assets.id,
@@ -159,8 +167,9 @@ router.get(
       })
       .from(assets)
       .orderBy(desc(assets.updatedAt))
-      .limit(500);
-    res.json(rows);
+      .limit(limit)
+      .offset(offset);
+    res.json({ items: rows, pagination: paginationMeta(page, limit, Number(total)) });
   })
 );
 
@@ -184,13 +193,17 @@ router.get(
   "/alerts",
   authenticate,
   requirePermission("operations.read"),
-  asyncHandler(async (_req, res) => {
+  asyncHandler(async (req, res) => {
+    const { page, limit } = PaginationSchema.parse(req.query);
+    const offset = (page - 1) * limit;
+    const [{ count: total }] = await db.select({ count: sql<number>`count(*)` }).from(operationalAlerts);
     const rows = await db
       .select()
       .from(operationalAlerts)
       .orderBy(desc(operationalAlerts.createdAt))
-      .limit(200);
-    res.json(rows);
+      .limit(limit)
+      .offset(offset);
+    res.json({ items: rows, pagination: paginationMeta(page, limit, Number(total)) });
   })
 );
 
