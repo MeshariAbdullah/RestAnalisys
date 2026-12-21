@@ -1,12 +1,14 @@
 import React from "react";
 import { Route, Switch, Redirect } from "wouter";
 import ProtectedRoute from "./components/ProtectedRoute";
+import { Toaster } from "./components/ui/toaster";
 
 import Landing from "./pages/Landing";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
 
 // Renter
+import RenterDashboard from "./pages/renter/RenterDashboard";
 import Browse from "./pages/renter/Browse";
 import ItemDetail from "./pages/renter/ItemDetail";
 import LegalCommitmentPage from "./pages/renter/LegalCommitment";
@@ -38,6 +40,7 @@ import SanadTracking from "./pages/admin/SanadTracking";
 
 export default function App() {
   return (
+    <>
     <Switch>
       {/* Public */}
       <Route path="/" component={Landing} />
@@ -45,6 +48,9 @@ export default function App() {
       <Route path="/register" component={Register} />
 
       {/* Renter */}
+      <Route path="/renter">
+        <ProtectedRoute roles={["renter"]}><RenterDashboard /></ProtectedRoute>
+      </Route>
       <Route path="/browse">
         <ProtectedRoute roles={["renter"]}><Browse /></ProtectedRoute>
       </Route>
@@ -134,5 +140,7 @@ export default function App() {
         <Redirect to="/" />
       </Route>
     </Switch>
+    <Toaster />
+    </>
   );
 }

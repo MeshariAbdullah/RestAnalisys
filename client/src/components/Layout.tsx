@@ -32,6 +32,7 @@ interface NavItem {
 
 const NAV: NavItem[] = [
   // Renter
+  { href: "/renter", label: "Dashboard", icon: LayoutDashboard, roles: ["renter"] },
   { href: "/browse", label: "Browse Catalog", icon: ShoppingBag, roles: ["renter"] },
   { href: "/my-rentals", label: "My Rentals", icon: FileText, roles: ["renter"] },
 

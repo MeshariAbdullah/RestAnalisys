@@ -124,21 +124,30 @@ export const RentalQuoteRequestSchema = z.object({
   endDate: IsoDate,
 });
 
-export const RentalCreateSchema = z.object({
-  assetId: z.number().int().positive(),
-  startDate: IsoDate,
-  endDate: IsoDate,
-  deliveryAddress: z
-    .object({
-      city: z.string(),
-      district: z.string(),
-      street: z.string(),
-      buildingNumber: z.string().optional(),
-      postalCode: z.string().optional(),
-      additionalCode: z.string().optional(),
-    })
-    .optional(),
-});
+export const RentalCreateSchema = z
+  .object({
+    assetId: z.number().int().positive(),
+    startDate: IsoDate,
+    endDate: IsoDate,
+    deliveryAddress: z
+      .object({
+        city: z.string(),
+        district: z.string(),
+        street: z.string(),
+        buildingNumber: z.string().optional(),
+        postalCode: z.string().optional(),
+        additionalCode: z.string().optional(),
+      })
+      .optional(),
+  })
+  .refine(
+    (d) => new Date(d.startDate + "T00:00:00Z") >= new Date(new Date().toISOString().slice(0, 10) + "T00:00:00Z"),
+    { message: "Start date must be today or in the future", path: ["startDate"] }
+  )
+  .refine(
+    (d) => d.endDate > d.startDate,
+    { message: "End date must be after start date", path: ["endDate"] }
+  );
 
 export const RentalCancelSchema = z.object({
   reason: z.string().min(3),
