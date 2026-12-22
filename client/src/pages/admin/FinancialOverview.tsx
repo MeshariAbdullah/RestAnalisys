@@ -1,8 +1,18 @@
 import React from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Receipt, TrendingUp } from "lucide-react";
+import {
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ResponsiveContainer,
+  Legend,
+} from "recharts";
 import { Card, CardContent } from "@/components/ui/card";
-import { adminApi, formatSar } from "@/lib/api";
+import { adminApi, formatSar, halalasToSar } from "@/lib/api";
 
 export default function FinancialOverview() {
   const kpisQuery = useQuery({
@@ -17,10 +27,16 @@ export default function FinancialOverview() {
 
   const kpis = kpisQuery.data;
   const trend = trendQuery.data ?? [];
-  const maxTotal = Math.max(
-    ...trend.map((t) => Number(t.total_halalas ?? 0)),
-    1
-  );
+
+  const chartData = trend.map((t) => ({
+    date: new Date(t.day).toLocaleDateString("en-SA", {
+      month: "short",
+      day: "numeric",
+    }),
+    revenue: halalasToSar(Number(t.total_halalas)),
+    fees: halalasToSar(Number(t.fee_halalas)),
+    rentals: Number(t.rentals),
+  }));
 
   return (
     <div className="p-8 max-w-5xl mx-auto">
@@ -68,36 +84,57 @@ export default function FinancialOverview() {
       <h2 className="text-lg font-semibold mb-3">Last 30 days</h2>
       <Card>
         <CardContent className="p-6">
-          {trend.length === 0 ? (
+          {chartData.length === 0 ? (
             <p className="text-neutral-500 text-sm">No recent rentals.</p>
           ) : (
-            <div className="space-y-2">
-              {trend.map((t) => {
-                const pct = (Number(t.total_halalas) / maxTotal) * 100;
-                return (
-                  <div
-                    key={t.day}
-                    className="flex items-center gap-3 text-sm"
-                  >
-                    <span className="w-24 text-neutral-500 shrink-0">
-                      {new Date(t.day).toLocaleDateString()}
-                    </span>
-                    <div className="flex-1 h-6 bg-neutral-100 rounded">
-                      <div
-                        className="h-full bg-amber-500 rounded"
-                        style={{ width: `${pct}%` }}
-                      />
-                    </div>
-                    <span className="w-24 text-right font-mono">
-                      {formatSar(Number(t.total_halalas))}
-                    </span>
-                    <span className="w-16 text-right text-xs text-neutral-500">
-                      {t.rentals} rentals
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
+            <ResponsiveContainer width="100%" height={360}>
+              <BarChart
+                data={chartData}
+                margin={{ top: 8, right: 16, left: 8, bottom: 0 }}
+              >
+                <CartesianGrid strokeDasharray="3 3" stroke="#e5e5e5" />
+                <XAxis
+                  dataKey="date"
+                  tick={{ fontSize: 12, fill: "#737373" }}
+                  tickLine={false}
+                  axisLine={{ stroke: "#e5e5e5" }}
+                />
+                <YAxis
+                  tick={{ fontSize: 12, fill: "#737373" }}
+                  tickLine={false}
+                  axisLine={false}
+                  tickFormatter={(v) => `${v.toLocaleString()} SAR`}
+                />
+                <Tooltip
+                  formatter={(value: number, name: string) => [
+                    `${value.toLocaleString("en-SA")} SAR`,
+                    name === "revenue" ? "Revenue" : "Platform fees",
+                  ]}
+                  contentStyle={{
+                    borderRadius: "8px",
+                    border: "1px solid #e5e5e5",
+                    fontSize: "13px",
+                  }}
+                />
+                <Legend
+                  iconType="circle"
+                  iconSize={8}
+                  wrapperStyle={{ fontSize: "13px", paddingTop: "12px" }}
+                />
+                <Bar
+                  dataKey="revenue"
+                  name="Revenue"
+                  fill="#f59e0b"
+                  radius={[4, 4, 0, 0]}
+                />
+                <Bar
+                  dataKey="fees"
+                  name="Platform fees"
+                  fill="#171717"
+                  radius={[4, 4, 0, 0]}
+                />
+              </BarChart>
+            </ResponsiveContainer>
           )}
         </CardContent>
       </Card>
