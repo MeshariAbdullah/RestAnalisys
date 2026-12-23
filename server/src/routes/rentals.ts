@@ -56,6 +56,7 @@ import { computeRiskDecision, RiskFeatures } from "../services/riskEngine.js";
 import { generateLegalCommitment } from "../services/legalService.js";
 import { issueSanad } from "../services/nafithService.js";
 import { recordAudit } from "../services/auditService.js";
+import { notifyRentalStatusChange } from "../services/notificationService.js";
 
 const router = Router();
 
@@ -280,6 +281,8 @@ router.post(
       after: { rental, decision },
     });
 
+    await notifyRentalStatusChange(renterId, rental.reference, "pending_legal_signing", rental.id);
+
     res.status(201).json({
       rental,
       risk: decision,
@@ -393,6 +396,8 @@ router.post(
       toAddressJson: rental.deliveryAddressJson as object,
     });
 
+    await notifyRentalStatusChange(rental.renterId, rental.reference, "out_for_delivery", rental.id);
+
     await recordAudit({
       req,
       action: "rental.fulfill",
@@ -432,6 +437,8 @@ router.post(
       .update(assets)
       .set({ status: "rented_out", updatedAt: new Date() })
       .where(eq(assets.id, rental.assetId));
+
+    await notifyRentalStatusChange(rental.renterId, rental.reference, "active", rental.id);
 
     await recordAudit({
       req,
@@ -509,6 +516,7 @@ router.post(
         .update(assets)
         .set({ status: "listed", updatedAt: new Date() })
         .where(eq(assets.id, rental.assetId));
+      await notifyRentalStatusChange(rental.renterId, rental.reference, "closed", rental.id);
       await recordAudit({
         req,
         action: "rental.close_clean",
@@ -540,6 +548,7 @@ router.post(
         .update(assets)
         .set({ status: "listed", updatedAt: new Date() })
         .where(eq(assets.id, rental.assetId));
+      await notifyRentalStatusChange(rental.renterId, rental.reference, "closed_with_penalty", rental.id);
       await recordAudit({
         req,
         action: "rental.close_penalty",
@@ -619,6 +628,8 @@ router.post(
       .update(assets)
       .set({ status: "listed", updatedAt: new Date() })
       .where(eq(assets.id, rental.assetId));
+
+    await notifyRentalStatusChange(rental.renterId, rental.reference, "cancelled", rental.id);
 
     await recordAudit({
       req,

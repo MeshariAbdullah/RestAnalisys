@@ -19,9 +19,13 @@ import {
   Diamond,
   Wallet,
   FileSignature,
+  Bell,
+  UserCircle,
 } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
 import type { Role, User } from "@/lib/api";
-import { clearSession, getCurrentUser } from "@/lib/auth";
+import { notificationsApi } from "@/lib/api";
+import { clearSession, getCurrentUser, isAuthenticated } from "@/lib/auth";
 
 interface NavItem {
   href: string;
@@ -75,6 +79,14 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   const user: User | null = getCurrentUser();
 
   const items = user ? NAV.filter((n) => n.roles.includes(user.role)) : [];
+
+  const { data: unreadData } = useQuery({
+    queryKey: ["notifications-unread-count"],
+    queryFn: notificationsApi.unreadCount,
+    enabled: isAuthenticated(),
+    refetchInterval: 30_000,
+  });
+  const unreadCount = unreadData?.count ?? 0;
 
   function handleLogout() {
     clearSession();
@@ -130,6 +142,39 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           })}
         </nav>
 
+        <div className="p-2 border-t border-neutral-800 space-y-1">
+          <Link href="/notifications">
+            <a
+              className={cn(
+                "flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-colors relative",
+                location === "/notifications"
+                  ? "bg-amber-500 text-neutral-950 font-medium"
+                  : "text-neutral-300 hover:bg-neutral-800 hover:text-white"
+              )}
+            >
+              <Bell className="w-5 h-5 shrink-0" />
+              {sidebarOpen && <span>Notifications</span>}
+              {unreadCount > 0 && (
+                <span className="absolute top-1.5 left-6 w-4 h-4 bg-red-500 rounded-full text-[10px] font-bold text-white flex items-center justify-center">
+                  {unreadCount > 9 ? "9+" : unreadCount}
+                </span>
+              )}
+            </a>
+          </Link>
+          <Link href="/profile">
+            <a
+              className={cn(
+                "flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-colors",
+                location === "/profile"
+                  ? "bg-amber-500 text-neutral-950 font-medium"
+                  : "text-neutral-300 hover:bg-neutral-800 hover:text-white"
+              )}
+            >
+              <UserCircle className="w-5 h-5 shrink-0" />
+              {sidebarOpen && <span>Profile</span>}
+            </a>
+          </Link>
+        </div>
         <div className="p-3 border-t border-neutral-800">
           {sidebarOpen ? (
             <div className="flex items-center gap-3">
