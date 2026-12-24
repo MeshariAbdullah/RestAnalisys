@@ -24,6 +24,7 @@ import {
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { ForbiddenError, NotFoundError, LegalStateError } from "../utils/errors.js";
 import { recordAudit } from "../services/auditService.js";
+import { notifyAssetEvent } from "../services/notificationService.js";
 
 const router = Router();
 
@@ -256,6 +257,12 @@ router.post(
       after: updated,
     });
 
+    notifyAssetEvent(
+      { id: asset.id, ownerId: asset.ownerId, title: asset.title },
+      approved ? "asset_approved" : "asset_rejected",
+      rejectionReason ?? undefined
+    );
+
     res.json(updated);
   })
 );
@@ -396,6 +403,11 @@ router.post(
       entityId: id,
       after: updated,
     });
+
+    notifyAssetEvent(
+      { id: asset.id, ownerId: asset.ownerId, title: asset.title },
+      "asset_listed"
+    );
 
     res.json(updated);
   })

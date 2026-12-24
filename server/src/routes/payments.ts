@@ -19,6 +19,7 @@ import {
 import { chargeCard, refundPayment, generateZatcaInvoice } from "../services/paymentService.js";
 import { computeOwnerPayout } from "../utils/money.js";
 import { recordAudit } from "../services/auditService.js";
+import { notifyUser } from "../services/notificationService.js";
 
 const router = Router();
 
@@ -110,6 +111,23 @@ router.post(
           updatedAt: new Date(),
         })
         .where(eq(rentals.id, rental.id));
+
+      notifyUser(
+        rental.renterId,
+        "payment_captured",
+        "Payment Captured",
+        `Payment of ${(rental.totalPayableHalalas / 100).toFixed(2)} SAR captured for rental ${rental.reference}. Your rental is confirmed.`,
+        "rental",
+        rental.id
+      );
+      notifyUser(
+        rental.ownerId,
+        "rental_confirmed",
+        "Rental Confirmed",
+        `Rental ${rental.reference} has been paid and confirmed.`,
+        "rental",
+        rental.id
+      );
     }
 
     await recordAudit({
@@ -220,6 +238,15 @@ router.post(
       entityId: payout.id,
       after: payout,
     });
+
+    notifyUser(
+      rental.ownerId,
+      "payout_released",
+      "Payout Released",
+      `A payout of ${(payoutCalc.netHalalas / 100).toFixed(2)} SAR has been released for rental ${rental.reference}.`,
+      "rental",
+      rental.id
+    );
 
     res.json(payout);
   })
