@@ -8,11 +8,14 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { legalApi, formatSar, type SanadRecord } from "@/lib/api";
 
 function statusColor(s: string): string {
-  if (s === "issued" || s === "active") return "bg-blue-100 text-blue-700";
-  if (s === "signed") return "bg-green-100 text-green-700";
+  if (s === "pending_issuance") return "bg-neutral-200 text-neutral-700";
+  if (s === "issued" || s === "signed") return "bg-blue-100 text-blue-700";
+  if (s === "active") return "bg-amber-100 text-amber-800";
+  if (s === "matured") return "bg-amber-200 text-amber-900";
   if (s === "discharged") return "bg-green-100 text-green-700";
-  if (s === "defaulted") return "bg-amber-100 text-amber-800";
   if (s === "under_execution") return "bg-red-100 text-red-700";
+  if (s === "executed") return "bg-red-200 text-red-800";
+  if (s === "cancelled" || s === "not_required") return "bg-neutral-200 text-neutral-600";
   return "bg-neutral-200 text-neutral-700";
 }
 
@@ -97,7 +100,7 @@ export default function SanadTracking() {
                 Discharge
               </Button>
             )}
-            {s.status === "defaulted" && (
+            {s.status === "active" && (
               <Button
                 size="sm"
                 className="bg-red-600 hover:bg-red-700"
