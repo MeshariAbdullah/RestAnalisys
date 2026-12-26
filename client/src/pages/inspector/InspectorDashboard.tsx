@@ -6,9 +6,10 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { inspectionsApi, formatSar, type Asset } from "@/lib/api";
+import QueryError from "@/components/QueryError";
 
 export default function InspectorDashboard() {
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError } = useQuery({
     queryKey: ["inspection-queue"],
     queryFn: () => inspectionsApi.queue(),
   });
@@ -24,7 +25,9 @@ export default function InspectorDashboard() {
         Assets awaiting authentication, valuation or return inspection.
       </p>
 
-      {isLoading ? (
+      {isError ? (
+        <QueryError message="Failed to load inspection queue." />
+      ) : isLoading ? (
         <p className="text-neutral-500">Loading…</p>
       ) : !data || data.length === 0 ? (
         <Card>

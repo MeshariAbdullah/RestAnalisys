@@ -5,12 +5,21 @@ import { Truck, AlertTriangle, PackageSearch, Activity } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { operationsApi } from "@/lib/api";
+import QueryError from "@/components/QueryError";
 
 export default function OpsDashboard() {
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError } = useQuery({
     queryKey: ["ops-summary"],
     queryFn: () => operationsApi.summary(),
   });
+
+  if (isError) {
+    return (
+      <div className="p-8 max-w-6xl mx-auto">
+        <QueryError message="Failed to load operations data." />
+      </div>
+    );
+  }
 
   return (
     <div className="p-8 max-w-6xl mx-auto">

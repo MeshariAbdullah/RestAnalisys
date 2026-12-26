@@ -12,12 +12,21 @@ import {
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { adminApi, formatSar } from "@/lib/api";
+import QueryError from "@/components/QueryError";
 
 export default function AdminDashboard() {
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError } = useQuery({
     queryKey: ["admin-kpis"],
     queryFn: () => adminApi.kpis(),
   });
+
+  if (isError) {
+    return (
+      <div className="p-8 max-w-6xl mx-auto">
+        <QueryError message="Failed to load admin dashboard data." />
+      </div>
+    );
+  }
 
   return (
     <div className="p-8 max-w-6xl mx-auto">
