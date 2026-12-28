@@ -15,6 +15,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { assetsApi, inspectionsApi } from "@/lib/api";
+import { toast } from "@/lib/toast";
 
 type Grade = "A" | "B" | "C" | "D";
 type Risk = "low" | "medium" | "high" | "ultra_high";
@@ -60,9 +61,12 @@ export default function InspectionForm({ assetId }: { assetId: number }) {
         recommendedDailyPriceHalalas,
         riskCategory,
       });
+      toast.success("Inspection report submitted");
       navigate("/inspector");
     } catch (err) {
-      setError((err as Error).message ?? "Submission failed");
+      const msg = (err as Error).message ?? "Submission failed";
+      setError(msg);
+      toast.error(msg);
     } finally {
       setSubmitting(false);
     }

@@ -1,6 +1,7 @@
 import React from "react";
 import { Route, Switch, Redirect } from "wouter";
 import ProtectedRoute from "./components/ProtectedRoute";
+import Toaster from "./components/ui/toast";
 
 import Landing from "./pages/Landing";
 import Login from "./pages/Login";
@@ -36,8 +37,13 @@ import DisputesPage from "./pages/admin/Disputes";
 import FinancialOverview from "./pages/admin/FinancialOverview";
 import SanadTracking from "./pages/admin/SanadTracking";
 
+// Shared
+import Profile from "./pages/Profile";
+
 export default function App() {
   return (
+    <>
+    <Toaster />
     <Switch>
       {/* Public */}
       <Route path="/" component={Landing} />
@@ -130,9 +136,15 @@ export default function App() {
         <ProtectedRoute roles={["admin", "super_admin"]}><SanadTracking /></ProtectedRoute>
       </Route>
 
+      {/* Profile (all roles) */}
+      <Route path="/profile">
+        <ProtectedRoute><Profile /></ProtectedRoute>
+      </Route>
+
       <Route>
         <Redirect to="/" />
       </Route>
     </Switch>
+    </>
   );
 }

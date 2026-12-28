@@ -14,6 +14,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { assetsApi } from "@/lib/api";
+import { toast } from "@/lib/toast";
 
 export default function SubmitAsset() {
   const [, navigate] = useLocation();
@@ -56,9 +57,12 @@ export default function SubmitAsset() {
         ownerDeclaredValueHalalas: value,
         submissionImages: imageUrls,
       });
+      toast.success("Asset submitted for inspection");
       navigate("/owner");
     } catch (err) {
-      setError((err as Error).message ?? "Submission failed");
+      const msg = (err as Error).message ?? "Submission failed";
+      setError(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
     }
