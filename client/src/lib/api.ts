@@ -72,6 +72,8 @@ export interface User {
   nationalId?: string;
   nafathVerified: boolean;
   kycStatus: "unverified" | "pending" | "verified" | "rejected";
+  phoneVerified?: boolean;
+  emailVerified?: boolean;
   trustScore: number;
   riskCategory: "low" | "medium" | "high" | "ultra_high";
   isBlocked?: boolean;
@@ -223,6 +225,16 @@ export interface RentalQuote {
   totalPayableHalalas: number;
 }
 
+export interface OwnerStats {
+  totalAssets: number;
+  listedAssets: number;
+  rentedAssets: number;
+  totalEvaluatedValueHalalas: number;
+  totalEarningsHalalas: number;
+  pendingPayoutsHalalas: number;
+  activeRentals: number;
+}
+
 export interface AdminKPIs {
   users: number;
   listedAssets: number;
@@ -275,6 +287,8 @@ export const assetsApi = {
   },
   listingDetail: (id: number) => request<Asset>(`/assets/listings/${id}`),
   mine: () => request<Asset[]>("/assets/mine"),
+  myStats: () =>
+    request<OwnerStats>("/assets/mine/stats"),
   submit: (data: {
     category: string;
     brand: string;

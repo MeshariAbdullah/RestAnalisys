@@ -13,7 +13,7 @@
 import { Router } from "express";
 import { and, asc, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { db } from "../db/index.js";
-import { assets, inspections, users, inventoryMovements } from "../db/schema.js";
+import { assets, inspections, users, inventoryMovements, rentals, payouts } from "../db/schema.js";
 import { authenticate, AuthedRequest } from "../middleware/auth.js";
 import { requirePermission } from "../middleware/rbac.js";
 import {
@@ -76,6 +76,57 @@ router.get(
       .where(eq(assets.ownerId, req.user!.userId))
       .orderBy(desc(assets.createdAt));
     res.json(rows);
+  })
+);
+
+// ── Owner: earnings & portfolio stats ───────────────────────────────────────
+router.get(
+  "/mine/stats",
+  authenticate,
+  requirePermission("asset.read.own"),
+  asyncHandler(async (req: AuthedRequest, res) => {
+    const ownerId = req.user!.userId;
+
+    const assetCounts = await db
+      .select({
+        total: sql<number>`count(*)`,
+        listed: sql<number>`count(*) filter (where ${assets.status} = 'listed')`,
+        rented: sql<number>`count(*) filter (where ${assets.status} = 'rented_out')`,
+        totalEvaluatedValueHalalas: sql<number>`coalesce(sum(${assets.evaluatedValueHalalas}), 0)`,
+      })
+      .from(assets)
+      .where(eq(assets.ownerId, ownerId));
+
+    const earningsRow = await db
+      .select({
+        totalEarningsHalalas: sql<number>`coalesce(sum(${payouts.netHalalas}), 0)`,
+        pendingPayoutsHalalas: sql<number>`coalesce(sum(${payouts.netHalalas}) filter (where ${payouts.status} = 'pending' or ${payouts.status} = 'processing'), 0)`,
+      })
+      .from(payouts)
+      .where(eq(payouts.ownerId, ownerId));
+
+    const activeRentalsRow = await db
+      .select({ count: sql<number>`count(*)` })
+      .from(rentals)
+      .where(
+        and(
+          eq(rentals.ownerId, ownerId),
+          inArray(rentals.status, ["confirmed", "out_for_delivery", "active"]),
+        )
+      );
+
+    const counts = assetCounts[0] ?? { total: 0, listed: 0, rented: 0, totalEvaluatedValueHalalas: 0 };
+    const earnings = earningsRow[0] ?? { totalEarningsHalalas: 0, pendingPayoutsHalalas: 0 };
+
+    res.json({
+      totalAssets: Number(counts.total),
+      listedAssets: Number(counts.listed),
+      rentedAssets: Number(counts.rented),
+      totalEvaluatedValueHalalas: Number(counts.totalEvaluatedValueHalalas),
+      totalEarningsHalalas: Number(earnings.totalEarningsHalalas),
+      pendingPayoutsHalalas: Number(earnings.pendingPayoutsHalalas),
+      activeRentals: Number(activeRentalsRow[0]?.count ?? 0),
+    });
   })
 );
 

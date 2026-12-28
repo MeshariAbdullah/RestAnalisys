@@ -1,11 +1,11 @@
 import React from "react";
 import { Link } from "wouter";
 import { useQuery } from "@tanstack/react-query";
-import { Diamond, Plus, TrendingUp, Package, Wallet } from "lucide-react";
+import { Diamond, Plus, TrendingUp, Package, Wallet, ShoppingBag, Clock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { assetsApi, paymentsApi, formatSar, type Asset } from "@/lib/api";
+import { assetsApi, formatSar, type Asset } from "@/lib/api";
 
 function statusColor(s: string): string {
   if (s === "listed" || s === "rented_out") return "bg-green-100 text-green-700";
@@ -20,23 +20,14 @@ export default function OwnerDashboard() {
     queryFn: () => assetsApi.mine(),
   });
 
-  const payoutsQuery = useQuery({
-    queryKey: ["my-payouts"],
-    queryFn: () => paymentsApi.myPayouts(),
+  const statsQuery = useQuery({
+    queryKey: ["owner-stats"],
+    queryFn: () => assetsApi.myStats(),
   });
 
   const assets = assetsQuery.data ?? [];
-  const totalValue = assets.reduce(
-    (sum, a) => sum + (a.evaluatedValueHalalas ?? 0),
-    0
-  );
-  const activeCount = assets.filter(
-    (a) => a.status === "listed" || a.status === "rented_out"
-  ).length;
-  const totalPayouts = (payoutsQuery.data ?? []).reduce(
-    (sum, p) => sum + Number(p.netHalalas ?? 0),
-    0
-  );
+  const stats = statsQuery.data;
+  const statsLoading = statsQuery.isLoading;
 
   return (
     <div className="p-8 max-w-6xl mx-auto">
@@ -55,41 +46,73 @@ export default function OwnerDashboard() {
         </Link>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
+      <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-8">
         <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center gap-3 mb-2 text-neutral-500 text-sm">
+          <CardContent className="p-5">
+            <div className="flex items-center gap-2 mb-2 text-neutral-500 text-sm">
               <Diamond className="w-4 h-4" />
-              Active assets
+              Total assets
             </div>
-            <p className="text-3xl font-bold">{activeCount}</p>
+            <p className="text-2xl font-bold">
+              {statsLoading ? "…" : stats?.totalAssets ?? 0}
+            </p>
             <p className="text-xs text-neutral-500 mt-1">
-              of {assets.length} total
+              {statsLoading ? "" : `${stats?.listedAssets ?? 0} listed`}
             </p>
           </CardContent>
         </Card>
         <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center gap-3 mb-2 text-neutral-500 text-sm">
-              <TrendingUp className="w-4 h-4" />
-              Portfolio value
+          <CardContent className="p-5">
+            <div className="flex items-center gap-2 mb-2 text-neutral-500 text-sm">
+              <ShoppingBag className="w-4 h-4" />
+              Rented out
             </div>
-            <p className="text-3xl font-bold">{formatSar(totalValue)}</p>
-            <p className="text-xs text-neutral-500 mt-1">Sum of evaluations</p>
+            <p className="text-2xl font-bold">
+              {statsLoading ? "…" : stats?.rentedAssets ?? 0}
+            </p>
+            <p className="text-xs text-neutral-500 mt-1">
+              {statsLoading ? "" : `${stats?.activeRentals ?? 0} active rentals`}
+            </p>
           </CardContent>
         </Card>
         <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center gap-3 mb-2 text-neutral-500 text-sm">
-              <Wallet className="w-4 h-4" />
-              Lifetime payouts
+          <CardContent className="p-5">
+            <div className="flex items-center gap-2 mb-2 text-neutral-500 text-sm">
+              <TrendingUp className="w-4 h-4" />
+              Portfolio value
             </div>
-            <p className="text-3xl font-bold">{formatSar(totalPayouts)}</p>
+            <p className="text-2xl font-bold">
+              {statsLoading ? "…" : formatSar(stats?.totalEvaluatedValueHalalas)}
+            </p>
+            <p className="text-xs text-neutral-500 mt-1">Sum of evaluations</p>
+          </CardContent>
+        </Card>
+        <Card className="bg-gradient-to-br from-amber-500/10 to-white">
+          <CardContent className="p-5">
+            <div className="flex items-center gap-2 mb-2 text-neutral-500 text-sm">
+              <Wallet className="w-4 h-4" />
+              Total earnings
+            </div>
+            <p className="text-2xl font-bold text-amber-600">
+              {statsLoading ? "…" : formatSar(stats?.totalEarningsHalalas)}
+            </p>
             <Link href="/owner/payouts">
               <a className="text-xs text-amber-600 hover:underline mt-1 inline-block">
-                View payout history →
+                View history →
               </a>
             </Link>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-5">
+            <div className="flex items-center gap-2 mb-2 text-neutral-500 text-sm">
+              <Clock className="w-4 h-4" />
+              Pending payouts
+            </div>
+            <p className="text-2xl font-bold">
+              {statsLoading ? "…" : formatSar(stats?.pendingPayoutsHalalas)}
+            </p>
+            <p className="text-xs text-neutral-500 mt-1">Processing</p>
           </CardContent>
         </Card>
       </div>
