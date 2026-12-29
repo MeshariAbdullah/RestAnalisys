@@ -30,6 +30,7 @@ import {
   legalCommitments,
   sanadRecords,
   payments,
+  payouts,
   inspections,
   shipments,
   operationalAlerts,
@@ -56,6 +57,8 @@ import { computeRiskDecision, RiskFeatures } from "../services/riskEngine.js";
 import { generateLegalCommitment } from "../services/legalService.js";
 import { issueSanad } from "../services/nafithService.js";
 import { recordAudit } from "../services/auditService.js";
+import { createNotification } from "../services/notificationService.js";
+import { computeOwnerPayout } from "../utils/money.js";
 
 const router = Router();
 
@@ -66,6 +69,19 @@ function daysBetween(startIso: string, endIso: string): number {
   const end = new Date(endIso + "T00:00:00Z").getTime();
   if (end <= start) throw new LegalStateError("endDate must be after startDate");
   return Math.round((end - start) / (1000 * 60 * 60 * 24));
+}
+
+async function countLateReturns(userId: number): Promise<number> {
+  const [row] = await db
+    .select({ count: sql<number>`count(*)` })
+    .from(rentals)
+    .where(
+      and(
+        eq(rentals.renterId, userId),
+        sql`returned_at IS NOT NULL AND returned_at::date > end_date::date`
+      )
+    );
+  return Number(row?.count ?? 0);
 }
 
 function generateRentalReference(): string {
@@ -99,7 +115,7 @@ async function buildRiskFeatures(userId: number, assetValueHalalas: number): Pro
     completedRentals: Number(row.completed ?? 0),
     disputedRentals: Number(row.disputed ?? 0),
     cancelledRentals: Number(row.cancelled ?? 0),
-    lateReturns: 0, // TODO: derive from return inspections vs end_date
+    lateReturns: await countLateReturns(userId),
     nafathVerified: user.nafathVerified,
     kycVerified: user.kycStatus === "verified",
     phoneVerified: user.phoneVerified,
@@ -278,6 +294,15 @@ router.post(
       entityType: "rental",
       entityId: rental.id,
       after: { rental, decision },
+    });
+
+    await createNotification({
+      userId: rental.ownerId,
+      type: "rental.created",
+      title: "New Rental Request",
+      body: `Your asset "${asset.title}" has a new rental request (${rental.reference}).`,
+      entityType: "rental",
+      entityId: rental.id,
     });
 
     res.status(201).json({
@@ -509,6 +534,37 @@ router.post(
         .update(assets)
         .set({ status: "listed", updatedAt: new Date() })
         .where(eq(assets.id, rental.assetId));
+
+      const payoutCalc = computeOwnerPayout({
+        rentalSubtotalHalalas: rental.rentalSubtotalHalalas,
+        commissionPct: 20,
+      });
+      await db.insert(payouts).values({
+        ownerId: rental.ownerId,
+        rentalId: rental.id,
+        grossHalalas: payoutCalc.grossHalalas,
+        commissionHalalas: payoutCalc.commissionHalalas,
+        netHalalas: payoutCalc.netHalalas,
+        status: "pending",
+      });
+
+      await createNotification({
+        userId: rental.ownerId,
+        type: "payout.ready",
+        title: "Payout Ready",
+        body: `Rental ${rental.reference} closed. Your payout of ${(payoutCalc.netHalalas / 100).toFixed(2)} SAR is pending.`,
+        entityType: "rental",
+        entityId: rental.id,
+      });
+      await createNotification({
+        userId: rental.renterId,
+        type: "rental.closed",
+        title: "Rental Closed",
+        body: `Your rental ${rental.reference} has been closed successfully.`,
+        entityType: "rental",
+        entityId: rental.id,
+      });
+
       await recordAudit({
         req,
         action: "rental.close_clean",
@@ -540,6 +596,37 @@ router.post(
         .update(assets)
         .set({ status: "listed", updatedAt: new Date() })
         .where(eq(assets.id, rental.assetId));
+
+      const payoutCalc = computeOwnerPayout({
+        rentalSubtotalHalalas: rental.rentalSubtotalHalalas,
+        commissionPct: 20,
+      });
+      await db.insert(payouts).values({
+        ownerId: rental.ownerId,
+        rentalId: rental.id,
+        grossHalalas: payoutCalc.grossHalalas,
+        commissionHalalas: payoutCalc.commissionHalalas,
+        netHalalas: payoutCalc.netHalalas,
+        status: "pending",
+      });
+
+      await createNotification({
+        userId: rental.ownerId,
+        type: "payout.ready",
+        title: "Payout Ready",
+        body: `Rental ${rental.reference} closed with penalty. Your payout of ${(payoutCalc.netHalalas / 100).toFixed(2)} SAR is pending.`,
+        entityType: "rental",
+        entityId: rental.id,
+      });
+      await createNotification({
+        userId: rental.renterId,
+        type: "rental.closed",
+        title: "Rental Closed with Penalty",
+        body: `Rental ${rental.reference} closed with a penalty of ${((penaltyHalalas ?? 0) / 100).toFixed(2)} SAR.`,
+        entityType: "rental",
+        entityId: rental.id,
+      });
+
       await recordAudit({
         req,
         action: "rental.close_penalty",

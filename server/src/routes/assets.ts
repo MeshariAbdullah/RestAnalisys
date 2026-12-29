@@ -24,6 +24,7 @@ import {
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { ForbiddenError, NotFoundError, LegalStateError } from "../utils/errors.js";
 import { recordAudit } from "../services/auditService.js";
+import { createNotification } from "../services/notificationService.js";
 
 const router = Router();
 
@@ -256,6 +257,17 @@ router.post(
       after: updated,
     });
 
+    await createNotification({
+      userId: asset.ownerId,
+      type: approved ? "asset.approved" : "asset.rejected",
+      title: approved ? "Asset Approved" : "Asset Rejected",
+      body: approved
+        ? `Your asset "${asset.title}" has been approved. Please ship it to our facility.`
+        : `Your asset "${asset.title}" was rejected. Reason: ${rejectionReason ?? "Not specified"}.`,
+      entityType: "asset",
+      entityId: assetId,
+    });
+
     res.json(updated);
   })
 );
@@ -395,6 +407,15 @@ router.post(
       entityType: "asset",
       entityId: id,
       after: updated,
+    });
+
+    await createNotification({
+      userId: asset.ownerId,
+      type: "asset.listed",
+      title: "Asset Now Listed",
+      body: `Your asset "${asset.title}" is now live on the catalog and available for rental.`,
+      entityType: "asset",
+      entityId: id,
     });
 
     res.json(updated);

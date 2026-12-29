@@ -580,6 +580,34 @@ export const adminApi = {
     request<Array<Record<string, unknown>>>("/admin/risk/recent"),
 };
 
+// ─────────────────────────────────────────────────────────────────────────────
+// Notifications
+// ─────────────────────────────────────────────────────────────────────────────
+
+export interface AppNotification {
+  id: number;
+  userId: number;
+  type: string;
+  title: string;
+  body: string;
+  channel: string;
+  readAt: string | null;
+  entityType?: string;
+  entityId?: number;
+  metaJson?: Record<string, unknown>;
+  createdAt: string;
+}
+
+export const notificationsApi = {
+  list: (limit = 50, offset = 0) =>
+    request<AppNotification[]>(`/notifications?limit=${limit}&offset=${offset}`),
+  unreadCount: () => request<{ count: number }>("/notifications/unread-count"),
+  markRead: (id: number) =>
+    request(`/notifications/${id}/read`, { method: "POST" }),
+  markAllRead: () =>
+    request("/notifications/read-all", { method: "POST" }),
+};
+
 export const healthApi = {
   check: () => request<{ ok: boolean; service: string; version: string; integrations: Record<string, boolean> }>("/health"),
 };

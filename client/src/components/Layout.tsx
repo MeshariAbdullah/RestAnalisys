@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { Link, useLocation } from "wouter";
 import { cn } from "@/lib/utils";
 import {
@@ -19,8 +19,10 @@ import {
   Diamond,
   Wallet,
   FileSignature,
+  Bell,
 } from "lucide-react";
 import type { Role, User } from "@/lib/api";
+import { notificationsApi } from "@/lib/api";
 import { clearSession, getCurrentUser } from "@/lib/auth";
 
 interface NavItem {
@@ -73,6 +75,17 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   const [location] = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const user: User | null = getCurrentUser();
+
+  const [unreadCount, setUnreadCount] = useState(0);
+
+  useEffect(() => {
+    if (!user) return;
+    notificationsApi.unreadCount().then((r) => setUnreadCount(r.count)).catch(() => {});
+    const interval = setInterval(() => {
+      notificationsApi.unreadCount().then((r) => setUnreadCount(r.count)).catch(() => {});
+    }, 30000);
+    return () => clearInterval(interval);
+  }, [user?.id]);
 
   const items = user ? NAV.filter((n) => n.roles.includes(user.role)) : [];
 
@@ -129,6 +142,29 @@ export default function Layout({ children }: { children: React.ReactNode }) {
             );
           })}
         </nav>
+
+        {user && (
+          <div className="px-2 pb-2">
+            <Link href="/notifications">
+              <a
+                className={cn(
+                  "flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-colors relative",
+                  location === "/notifications"
+                    ? "bg-amber-500 text-neutral-950 font-medium"
+                    : "text-neutral-300 hover:bg-neutral-800 hover:text-white"
+                )}
+              >
+                <Bell className="w-5 h-5 shrink-0" />
+                {sidebarOpen && <span>Notifications</span>}
+                {unreadCount > 0 && (
+                  <span className="absolute top-1.5 left-7 w-5 h-5 bg-red-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center">
+                    {unreadCount > 99 ? "99+" : unreadCount}
+                  </span>
+                )}
+              </a>
+            </Link>
+          </div>
+        )}
 
         <div className="p-3 border-t border-neutral-800">
           {sidebarOpen ? (

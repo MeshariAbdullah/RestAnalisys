@@ -28,6 +28,9 @@ import Shipments from "./pages/ops/Shipments";
 import Inventory from "./pages/ops/Inventory";
 import AlertsPage from "./pages/ops/Alerts";
 
+// Notifications
+import NotificationsPage from "./pages/Notifications";
+
 // Admin
 import AdminDashboard from "./pages/admin/AdminDashboard";
 import AssetApprovals from "./pages/admin/AssetApprovals";
@@ -64,6 +67,13 @@ export default function App() {
       </Route>
       <Route path="/my-rentals">
         <ProtectedRoute roles={["renter"]}><MyRentals /></ProtectedRoute>
+      </Route>
+
+      {/* Notifications (all roles) */}
+      <Route path="/notifications">
+        <ProtectedRoute roles={["renter", "owner", "inspector", "operations", "admin", "super_admin"]}>
+          <NotificationsPage />
+        </ProtectedRoute>
       </Route>
 
       {/* Owner */}
