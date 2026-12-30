@@ -1,9 +1,10 @@
 import React, { useState } from "react";
 import { Link } from "wouter";
 import { useQuery } from "@tanstack/react-query";
-import { Search, Diamond, Watch, Shirt, Gem } from "lucide-react";
+import { Search, Diamond, Watch, Shirt, Gem, ArrowUpDown } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { assetsApi, formatSar, type Asset } from "@/lib/api";
@@ -19,19 +20,33 @@ const CATEGORIES = [
 export default function Browse() {
   const [category, setCategory] = useState<string | undefined>(undefined);
   const [search, setSearch] = useState("");
+  const [sort, setSort] = useState("newest");
 
   const { data, isLoading } = useQuery({
     queryKey: ["listings", category],
     queryFn: () => assetsApi.listings({ category }),
   });
 
-  const filtered = (data?.items ?? []).filter((a: Asset) =>
-    search
-      ? `${a.brand} ${a.title} ${a.model ?? ""}`
-          .toLowerCase()
-          .includes(search.toLowerCase())
-      : true
-  );
+  const filtered = (data?.items ?? [])
+    .filter((a: Asset) =>
+      search
+        ? `${a.brand} ${a.title} ${a.model ?? ""}`
+            .toLowerCase()
+            .includes(search.toLowerCase())
+        : true
+    )
+    .sort((a, b) => {
+      switch (sort) {
+        case "price_asc":
+          return (a.dailyRentalPriceHalalas ?? 0) - (b.dailyRentalPriceHalalas ?? 0);
+        case "price_desc":
+          return (b.dailyRentalPriceHalalas ?? 0) - (a.dailyRentalPriceHalalas ?? 0);
+        case "value_desc":
+          return (b.evaluatedValueHalalas ?? 0) - (a.evaluatedValueHalalas ?? 0);
+        default:
+          return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+      }
+    });
 
   return (
     <div className="p-8 max-w-7xl mx-auto">
@@ -52,6 +67,18 @@ export default function Browse() {
             className="pl-9"
           />
         </div>
+        <Select value={sort} onValueChange={setSort}>
+          <SelectTrigger className="w-[180px]">
+            <ArrowUpDown className="w-4 h-4 mr-1.5 shrink-0" />
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="newest">Newest</SelectItem>
+            <SelectItem value="price_asc">Price: Low to High</SelectItem>
+            <SelectItem value="price_desc">Price: High to Low</SelectItem>
+            <SelectItem value="value_desc">Value: High to Low</SelectItem>
+          </SelectContent>
+        </Select>
         <div className="flex gap-2 flex-wrap">
           {CATEGORIES.map((c) => (
             <Button
