@@ -56,6 +56,7 @@ import { computeRiskDecision, RiskFeatures } from "../services/riskEngine.js";
 import { generateLegalCommitment } from "../services/legalService.js";
 import { issueSanad } from "../services/nafithService.js";
 import { recordAudit } from "../services/auditService.js";
+import { createNotification, notifyAssetOwner } from "../services/notificationService.js";
 
 const router = Router();
 
@@ -84,6 +85,7 @@ async function buildRiskFeatures(userId: number, assetValueHalalas: number): Pro
       completed: sql<number>`count(*) filter (where status in ('closed','closed_with_penalty'))`,
       disputed: sql<number>`count(*) filter (where status in ('in_dispute','enforcement'))`,
       cancelled: sql<number>`count(*) filter (where status = 'cancelled')`,
+      lateReturns: sql<number>`count(*) filter (where status in ('closed','closed_with_penalty') and returned_at > end_date::timestamp)`,
     })
     .from(rentals)
     .where(eq(rentals.renterId, userId));
@@ -99,7 +101,7 @@ async function buildRiskFeatures(userId: number, assetValueHalalas: number): Pro
     completedRentals: Number(row.completed ?? 0),
     disputedRentals: Number(row.disputed ?? 0),
     cancelledRentals: Number(row.cancelled ?? 0),
-    lateReturns: 0, // TODO: derive from return inspections vs end_date
+    lateReturns: Number(row.lateReturns ?? 0),
     nafathVerified: user.nafathVerified,
     kycVerified: user.kycStatus === "verified",
     phoneVerified: user.phoneVerified,
@@ -280,6 +282,13 @@ router.post(
       after: { rental, decision },
     });
 
+    notifyAssetOwner(
+      asset.id,
+      "rental_created",
+      "New rental request",
+      `A new rental has been requested for your asset "${asset.title}" (${rental.reference}).`
+    );
+
     res.status(201).json({
       rental,
       risk: decision,
@@ -441,6 +450,15 @@ router.post(
       after: updated,
     });
 
+    createNotification({
+      userId: rental.renterId,
+      type: "rental_delivered",
+      title: "Rental delivered",
+      message: `Your rental ${rental.reference} has been delivered.`,
+      entityType: "rental",
+      entityId: id,
+    });
+
     res.json(updated);
   })
 );
@@ -516,6 +534,8 @@ router.post(
         entityId: id,
         after: updated,
       });
+      createNotification({ userId: rental.renterId, type: "rental_closed", title: "Rental closed", message: `Your rental ${rental.reference} has been closed successfully.`, entityType: "rental", entityId: id });
+      createNotification({ userId: rental.ownerId, type: "rental_closed", title: "Rental closed", message: `Rental ${rental.reference} for your asset has been closed. Payout may be released soon.`, entityType: "rental", entityId: id });
       return res.json(updated);
     }
 
@@ -547,6 +567,8 @@ router.post(
         entityId: id,
         after: { updated, penaltyHalalas },
       });
+      createNotification({ userId: rental.renterId, type: "rental_closed_penalty", title: "Rental closed with penalty", message: `Your rental ${rental.reference} has been closed with a penalty charge.`, entityType: "rental", entityId: id });
+      createNotification({ userId: rental.ownerId, type: "rental_closed_penalty", title: "Rental closed with penalty", message: `Rental ${rental.reference} for your asset closed with a penalty applied.`, entityType: "rental", entityId: id });
       return res.json(updated);
     }
 
@@ -581,6 +603,9 @@ router.post(
       entityId: id,
       after: { updated, outcome },
     });
+
+    createNotification({ userId: rental.renterId, type: "rental_enforcement", title: "Sanad enforcement initiated", message: `Rental ${rental.reference} has been escalated to enforcement for ${outcome}.`, entityType: "rental", entityId: id });
+    createNotification({ userId: rental.ownerId, type: "rental_enforcement", title: "Enforcement initiated for your asset", message: `Rental ${rental.reference} has been escalated to enforcement (${outcome}). The platform will pursue recovery.`, entityType: "rental", entityId: id });
 
     res.json(updated);
   })

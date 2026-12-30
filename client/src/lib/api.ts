@@ -223,6 +223,19 @@ export interface RentalQuote {
   totalPayableHalalas: number;
 }
 
+export interface AppNotification {
+  id: number;
+  userId: number;
+  type: string;
+  title: string;
+  message: string;
+  entityType?: string;
+  entityId?: number;
+  isRead: boolean;
+  readAt?: string;
+  createdAt: string;
+}
+
 export interface AdminKPIs {
   users: number;
   listedAssets: number;
@@ -582,6 +595,18 @@ export const adminApi = {
 
 export const healthApi = {
   check: () => request<{ ok: boolean; service: string; version: string; integrations: Record<string, boolean> }>("/health"),
+};
+
+export const notificationsApi = {
+  list: (unread?: boolean) => {
+    const qs = unread ? "?unread=true" : "";
+    return request<AppNotification[]>(`/notifications${qs}`);
+  },
+  unreadCount: () => request<{ unread: number }>("/notifications/count"),
+  markRead: (id: number) =>
+    request(`/notifications/${id}/read`, { method: "POST" }),
+  markAllRead: () =>
+    request("/notifications/read-all", { method: "POST" }),
 };
 
 // ─────────────────────────────────────────────────────────────────────────────

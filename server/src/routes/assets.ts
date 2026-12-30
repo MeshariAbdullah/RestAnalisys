@@ -24,6 +24,7 @@ import {
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { ForbiddenError, NotFoundError, LegalStateError } from "../utils/errors.js";
 import { recordAudit } from "../services/auditService.js";
+import { notifyAssetOwner } from "../services/notificationService.js";
 
 const router = Router();
 
@@ -255,6 +256,22 @@ router.post(
       before: asset,
       after: updated,
     });
+
+    if (approved) {
+      notifyAssetOwner(
+        assetId,
+        "asset_approved",
+        "Asset approved",
+        `Your asset "${asset.title}" has been approved and is awaiting shipment.`
+      );
+    } else {
+      notifyAssetOwner(
+        assetId,
+        "asset_rejected",
+        "Asset not approved",
+        `Your asset "${asset.title}" was not approved.${rejectionReason ? ` Reason: ${rejectionReason}` : ""}`
+      );
+    }
 
     res.json(updated);
   })
