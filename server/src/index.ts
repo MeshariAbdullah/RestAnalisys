@@ -26,7 +26,10 @@ import paymentsRouter from "./routes/payments.js";
 import disputesRouter from "./routes/disputes.js";
 import operationsRouter from "./routes/operations.js";
 import adminRouter from "./routes/admin.js";
+import notificationsRouter from "./routes/notifications.js";
 import { errorHandler } from "./middleware/errorHandler.js";
+import { authRateLimit, apiRateLimit } from "./middleware/rateLimit.js";
+import { detectOverdueRentals } from "./services/overdueService.js";
 
 dotenv.config();
 
@@ -58,15 +61,16 @@ app.get("/api/health", (_req, res) => {
   });
 });
 
-app.use("/api/auth", authRouter);
-app.use("/api/assets", assetsRouter);
-app.use("/api/inspections", inspectionsRouter);
-app.use("/api/rentals", rentalsRouter);
-app.use("/api/legal", legalRouter);
-app.use("/api/payments", paymentsRouter);
-app.use("/api/disputes", disputesRouter);
-app.use("/api/operations", operationsRouter);
-app.use("/api/admin", adminRouter);
+app.use("/api/auth", authRateLimit, authRouter);
+app.use("/api/assets", apiRateLimit, assetsRouter);
+app.use("/api/inspections", apiRateLimit, inspectionsRouter);
+app.use("/api/rentals", apiRateLimit, rentalsRouter);
+app.use("/api/legal", apiRateLimit, legalRouter);
+app.use("/api/payments", apiRateLimit, paymentsRouter);
+app.use("/api/disputes", apiRateLimit, disputesRouter);
+app.use("/api/operations", apiRateLimit, operationsRouter);
+app.use("/api/admin", apiRateLimit, adminRouter);
+app.use("/api/notifications", apiRateLimit, notificationsRouter);
 
 // 404
 app.use((req, res) => {
@@ -81,6 +85,17 @@ app.listen(PORT, () => {
   console.log(`   Nafath:   ${process.env.NAFATH_API_KEY ? "live" : "placeholder"}`);
   console.log(`   Nafith:   ${process.env.NAFITH_API_KEY ? "live" : "placeholder"}`);
   console.log(`   Payment:  ${process.env.PAYMENT_GATEWAY_API_KEY ? "live" : "placeholder"}`);
+
+  // Run overdue detection every hour
+  const OVERDUE_CHECK_INTERVAL = 60 * 60 * 1000;
+  setInterval(async () => {
+    try {
+      const count = await detectOverdueRentals();
+      if (count > 0) console.log(`[overdue] ${count} new overdue alert(s) created`);
+    } catch (err) {
+      console.error("[overdue] detection failed:", err);
+    }
+  }, OVERDUE_CHECK_INTERVAL);
 });
 
 export default app;
