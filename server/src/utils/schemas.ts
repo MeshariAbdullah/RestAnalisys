@@ -216,6 +216,21 @@ export const ShipmentScheduleSchema = z.object({
   toAddress: z.record(z.any()).optional(),
 });
 
+// ─────────────────────────────────────────────────────────────────────────────
+// Admin — staff user creation
+// ─────────────────────────────────────────────────────────────────────────────
+
+export const StaffUserCreateSchema = z.object({
+  email: z.string().email(),
+  fullName: z.string().min(2),
+  role: z.enum(["admin", "operations", "inspector"]),
+  password: z.string().min(8, "Password must be at least 8 characters"),
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Inventory / Shipments (continued)
+// ─────────────────────────────────────────────────────────────────────────────
+
 export const ShipmentUpdateSchema = z.object({
   status: z.enum([
     "scheduled",
