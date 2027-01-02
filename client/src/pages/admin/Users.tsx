@@ -23,10 +23,11 @@ function riskColor(c: string): string {
 export default function UsersPage() {
   const qc = useQueryClient();
   const [role, setRole] = useState<string>("all");
+  const [page, setPage] = useState(1);
 
   const { data, isLoading } = useQuery({
-    queryKey: ["admin-users", role],
-    queryFn: () => adminApi.users(role === "all" ? undefined : role),
+    queryKey: ["admin-users", role, page],
+    queryFn: () => adminApi.users({ role: role === "all" ? undefined : role, page, limit: 20 }),
   });
 
   async function toggleBlock(u: User) {
@@ -64,7 +65,7 @@ export default function UsersPage() {
 
       {isLoading ? (
         <p className="text-neutral-500">Loading…</p>
-      ) : !data || data.length === 0 ? (
+      ) : !data || data.items.length === 0 ? (
         <Card>
           <CardContent className="p-12 text-center text-neutral-500">
             <UsersIcon className="w-12 h-12 mx-auto mb-3 text-neutral-300" />
@@ -87,7 +88,7 @@ export default function UsersPage() {
                 </tr>
               </thead>
               <tbody>
-                {data.map((u) => (
+                {data.items.map((u) => (
                   <tr key={u.id} className="border-b last:border-0">
                     <td className="p-4 font-medium">{u.fullName}</td>
                     <td className="p-4 text-neutral-600">{u.email}</td>
@@ -141,6 +142,31 @@ export default function UsersPage() {
               </tbody>
             </table>
           </CardContent>
+          {data.pagination.totalPages > 1 && (
+            <div className="flex items-center justify-between px-4 py-3 border-t bg-neutral-50">
+              <p className="text-sm text-neutral-500">
+                Page {data.pagination.page} of {data.pagination.totalPages} ({data.pagination.total} total)
+              </p>
+              <div className="flex gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={!data.pagination.hasPrev}
+                  onClick={() => setPage((p) => p - 1)}
+                >
+                  Previous
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={!data.pagination.hasNext}
+                  onClick={() => setPage((p) => p + 1)}
+                >
+                  Next
+                </Button>
+              </div>
+            </div>
+          )}
         </Card>
       )}
     </div>

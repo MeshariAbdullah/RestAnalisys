@@ -24,6 +24,10 @@ or full compensation equal to its evaluated value, backed by a Nafith Sanad
 - **VAT 15%** computed and stored on every rental
 - **RBAC** with a declarative permission matrix
 - **Immutable audit logging** of every material action
+- **In-app notification system** for rental lifecycle events (creation,
+  delivery, closure, asset approvals, inspections)
+- **Rate limiting** on all API endpoints with stricter limits on auth routes
+- **Paginated list endpoints** with total counts for admin users and rentals
 - **State machines** via Postgres enums for assets, rentals, Sanads, shipments,
   payments and disputes
 
@@ -41,10 +45,10 @@ or full compensation equal to its evaluated value, backed by a Nafith Sanad
 ├── server/                   Express + TypeScript
 │   └── src/
 │       ├── db/               Drizzle schema, migrate, seed
-│       ├── middleware/       auth, rbac, errorHandler
+│       ├── middleware/       auth, rbac, errorHandler, rateLimit
 │       ├── services/         riskEngine, legalService, nafath/nafith/payment/audit
 │       ├── routes/           auth, assets, inspections, rentals, legal,
-│       │                     payments, disputes, operations, admin
+│       │                     payments, disputes, operations, admin, notifications
 │       └── utils/            money, errors, schemas (Zod), asyncHandler
 ├── server/migrations/        drizzle-kit SQL
 ├── docs/                     ARCHITECTURE, API, RISK_ENGINE, LEGAL_FLOW,

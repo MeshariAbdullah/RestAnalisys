@@ -19,6 +19,8 @@ import { InspectionReportSchema } from "../utils/schemas.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { NotFoundError, LegalStateError } from "../utils/errors.js";
 import { recordAudit } from "../services/auditService.js";
+import { notify } from "../services/notificationService.js";
+import { halalasToSar } from "../utils/money.js";
 
 const router = Router();
 
@@ -89,6 +91,15 @@ router.post(
       entityType: "inspection",
       entityId: inspection.id,
       after: inspection,
+    });
+
+    await notify({
+      userId: asset.ownerId,
+      title: "Inspection complete",
+      body: `Your asset "${asset.title}" has been inspected. Evaluated value: ${halalasToSar(input.marketValueHalalas).toFixed(2)} SAR. Please review the valuation.`,
+      category: "inspection_complete",
+      entityType: "asset",
+      entityId: asset.id,
     });
 
     res.status(201).json(inspection);

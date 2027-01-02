@@ -19,6 +19,7 @@ import { requirePermission } from "../middleware/rbac.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { NotFoundError } from "../utils/errors.js";
 import { recordAudit } from "../services/auditService.js";
+import { PaginationParams, paginate, paginationOffset } from "../utils/pagination.js";
 
 const router = Router();
 
@@ -126,18 +127,31 @@ router.get(
   })
 );
 
-// ── User list ──────────────────────────────────────────────────────────────
+// ── User list (paginated) ──────────────────────────────────────────────────
 router.get(
   "/users",
   authenticate,
   requirePermission("user.read"),
   asyncHandler(async (req, res) => {
+    const pag = PaginationParams.parse(req.query);
     const role = (req.query.role as string | undefined) ?? undefined;
-    const query = db.select().from(users);
-    const rows = role
-      ? await query.where(eq(users.role, role as any)).limit(200)
-      : await query.limit(200);
-    res.json(rows);
+    const condition = role ? eq(users.role, role as any) : undefined;
+
+    const [countRow] = await db
+      .select({ count: sql<number>`count(*)` })
+      .from(users)
+      .where(condition);
+    const total = Number(countRow?.count ?? 0);
+
+    const rows = await db
+      .select()
+      .from(users)
+      .where(condition)
+      .orderBy(desc(users.createdAt))
+      .limit(pag.limit)
+      .offset(paginationOffset(pag));
+
+    res.json(paginate(rows, total, pag));
   })
 );
 

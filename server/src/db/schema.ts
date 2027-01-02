@@ -681,6 +681,44 @@ export const auditLogs = pgTable(
 );
 
 // ─────────────────────────────────────────────────────────────────────────────
+// Notifications (rental lifecycle events)
+// ─────────────────────────────────────────────────────────────────────────────
+
+export const notificationChannelEnum = pgEnum("notification_channel", [
+  "in_app",
+  "email",
+  "sms",
+]);
+
+export const notifications = pgTable(
+  "notifications",
+  {
+    id: bigserial("id", { mode: "number" }).primaryKey(),
+    userId: integer("user_id").references(() => users.id).notNull(),
+    channel: notificationChannelEnum("channel").notNull().default("in_app"),
+
+    title: text("title").notNull(),
+    body: text("body").notNull(),
+    category: text("category").notNull(), // rental_created | rental_signed | payment_captured | asset_approved | dispute_opened | ...
+
+    entityType: text("entity_type"), // rental | asset | payment | dispute
+    entityId: integer("entity_id"),
+
+    readAt: timestamp("read_at"),
+    sentAt: timestamp("sent_at"),
+    failedAt: timestamp("failed_at"),
+    failureReason: text("failure_reason"),
+
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (t) => ({
+    userIdx: index("notifications_user_idx").on(t.userId),
+    userUnreadIdx: index("notifications_user_unread_idx").on(t.userId, t.readAt),
+    categoryIdx: index("notifications_category_idx").on(t.category),
+  })
+);
+
+// ─────────────────────────────────────────────────────────────────────────────
 // Integration webhooks (Nafath, Nafith, payment gateway, courier)
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -713,3 +751,4 @@ export type SanadRecord = typeof sanadRecords.$inferSelect;
 export type Payment = typeof payments.$inferSelect;
 export type Dispute = typeof disputes.$inferSelect;
 export type Shipment = typeof shipments.$inferSelect;
+export type Notification = typeof notifications.$inferSelect;

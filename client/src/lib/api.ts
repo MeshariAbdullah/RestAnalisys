@@ -394,7 +394,16 @@ export const rentalsApi = {
       body: JSON.stringify(data),
     }),
   mine: () => request<Rental[]>("/rentals/mine"),
-  list: () => request<Rental[]>("/rentals"),
+  list: (opts?: { page?: number; limit?: number; status?: string }) => {
+    const qs = new URLSearchParams();
+    if (opts?.page) qs.set("page", String(opts.page));
+    if (opts?.limit) qs.set("limit", String(opts.limit));
+    if (opts?.status) qs.set("status", opts.status);
+    return request<{
+      items: Rental[];
+      pagination: { page: number; limit: number; total: number; totalPages: number; hasNext: boolean; hasPrev: boolean };
+    }>(`/rentals?${qs}`);
+  },
   get: (id: number) =>
     request<{
       rental: Rental;
@@ -567,9 +576,15 @@ export const adminApi = {
       "/admin/revenue-trend"
     ),
   lowTrustUsers: () => request<User[]>("/admin/risk/low-trust"),
-  users: (role?: string) => {
-    const qs = role ? `?role=${role}` : "";
-    return request<User[]>(`/admin/users${qs}`);
+  users: (opts?: { role?: string; page?: number; limit?: number }) => {
+    const qs = new URLSearchParams();
+    if (opts?.role) qs.set("role", opts.role);
+    if (opts?.page) qs.set("page", String(opts.page));
+    if (opts?.limit) qs.set("limit", String(opts.limit));
+    return request<{
+      items: User[];
+      pagination: { page: number; limit: number; total: number; totalPages: number; hasNext: boolean; hasPrev: boolean };
+    }>(`/admin/users?${qs}`);
   },
   blockUser: (id: number, block: boolean, reason?: string) =>
     request<User>(`/admin/users/${id}/block`, {
@@ -578,6 +593,46 @@ export const adminApi = {
     }),
   recentRiskDecisions: () =>
     request<Array<Record<string, unknown>>>("/admin/risk/recent"),
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Notifications
+// ─────────────────────────────────────────────────────────────────────────────
+
+export interface Notification {
+  id: number;
+  userId: number;
+  channel: "in_app" | "email" | "sms";
+  title: string;
+  body: string;
+  category: string;
+  entityType?: string;
+  entityId?: number;
+  readAt?: string;
+  sentAt?: string;
+  createdAt: string;
+}
+
+export const notificationsApi = {
+  list: (opts?: { unread?: boolean; limit?: number; offset?: number }) => {
+    const qs = new URLSearchParams();
+    if (opts?.unread) qs.set("unread", "true");
+    if (opts?.limit) qs.set("limit", String(opts.limit));
+    if (opts?.offset) qs.set("offset", String(opts.offset));
+    return request<{ items: Notification[]; unreadCount: number }>(
+      `/notifications?${qs}`
+    );
+  },
+  unreadCount: () =>
+    request<{ unreadCount: number }>("/notifications/unread-count"),
+  markRead: (id: number) =>
+    request<{ success: boolean }>(`/notifications/${id}/read`, {
+      method: "POST",
+    }),
+  markAllRead: () =>
+    request<{ markedRead: number }>("/notifications/read-all", {
+      method: "POST",
+    }),
 };
 
 export const healthApi = {
